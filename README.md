@@ -31,6 +31,12 @@ a class in `src/agentprobe/adapters.py` that says where the agent loads
 instructions, how to start it, and how to read its log. Tasks, checks and scoring
 work on a shared trace format and need no changes.
 
+## Prompts
+
+Most code and text here is written by coding agents. The prompts are in the commit
+messages or pull requests that added each piece of work, with links to transcripts
+where those are safe to share.
+
 ## Licence
 
 MIT
