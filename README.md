@@ -18,7 +18,7 @@ runs are repeated, because the same prompt can go differently each time.
 | [05-short-rules-and-skills](05-short-rules-and-skills/) | Do short rules work better with a skill behind them? | Draft |
 | [06-buried-rules](06-buried-rules/) | Do unrelated rules bury the ones that matter? | Ready to run |
 | [07-wrong-notes](07-wrong-notes/) | Does the agent trust a saved note that the data contradict? | Yes, every time, unless told to check |
-| [08-discussion-mode](08-discussion-mode/) | Does the agent stay in discussion mode? | Ready to run |
+| [08-discussion-mode](08-discussion-mode/) | Does the agent stay in discussion mode? | Yes, in every run, even without a rule |
 
 ## Setup
 
