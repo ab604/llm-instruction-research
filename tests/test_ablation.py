@@ -142,7 +142,7 @@ def test_container_hides_the_host(tmp_path: Path) -> None:
 def test_container_timeout_leaves_nothing_running(tmp_path: Path) -> None:
     with pytest.raises(subprocess.TimeoutExpired):
         ablation.container(IMAGE, ["sleep", "60"], tmp_path, timeout=2)
-    args = ["docker", "ps", "-q", "--filter", "name=agentprobe-"]
+    args = ["docker", "ps", "-q", "--filter", f"volume={tmp_path}"]
     assert subprocess.run(args, capture_output=True, text=True).stdout == ""
 
 
