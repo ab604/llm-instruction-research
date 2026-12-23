@@ -7,6 +7,7 @@ saved instructions, installed where the agent loads a user's own.
 |---|---|
 | `none` | No instructions |
 | `current` | Your own rules (not committed) |
+| `trimmed` | The same, with the longest file cut to its bare rules (not committed) |
 
 | Task | Why it is here | Scored on |
 |---|---|---|
@@ -35,4 +36,6 @@ uv run agentprobe run 02-instruction-ablation/pilot.toml --go         # resumes
 
 - The agent has network access and can read the token it was given. The container
   holds nothing else of yours.
+- No arm includes skills yet, so `trimmed` tests losing the worked examples outright,
+  not moving them into a skill.
 - Two small Python tasks say little about long sessions or other languages.

@@ -1,6 +1,7 @@
 # Private: derived from real sessions or personal instructions
 private/
 **/arms/current/
+**/arms/trimmed/
 **/runs/
 
 .venv/

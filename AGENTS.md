@@ -1,7 +1,7 @@
 # Working in this repo
 
 This repo is public. Session logs, prompts and personal instructions must never
-be committed: keep them in a `private/`, `arms/current/` or `runs/` folder, which
+be committed: keep them in a `private/`, `arms/current/`, `arms/trimmed/` or `runs/` folder, which
 git ignores.
 
 - Each question gets its own numbered folder, such as `03-memory-files/`.
