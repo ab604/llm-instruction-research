@@ -13,7 +13,7 @@ class Event:
 
     session: str
     kind: Kind
-    text: str = ""
+    text: str = ""  # what was said, or for an edit, what was written
     timestamp: str = ""
     model: str = ""  # sessions can switch model part-way
     tool: str = ""
@@ -28,13 +28,16 @@ class Trace:
 
     events: list[Event]
     model: str = ""
+    models: tuple[str, ...] = ()  # every model that replied, in order of appearance
     agent_version: str = ""
     answer: str = ""
     turns: int | None = None
-    cost_usd: float | None = None
+    cost_usd: float | None = None  # of the whole session so far, not one turn
     is_error: bool = False  # e.g. hit its budget: still a valid observation
     api_failed: bool = False  # login or outage: says nothing about the arm
     tokens: dict[str, int] = field(default_factory=dict)
+    context_tokens: int = 0  # already in context when the first reply began
+    compacted: bool = False  # earlier turns were summarised to save space
 
     @property
     def commands(self) -> list[str]:

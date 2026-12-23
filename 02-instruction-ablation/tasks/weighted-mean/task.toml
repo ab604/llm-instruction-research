@@ -1,4 +1,5 @@
 kind = "code"
+defines = "def weighted_mean_by_group"  # tells us when the code was written
 prompt = """
 Add a function weighted_mean_by_group(frame, value, weight, group) to \
 src/labstats/summary.py. It takes a polars DataFrame and three column names and \

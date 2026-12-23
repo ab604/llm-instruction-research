@@ -1,0 +1,4 @@
+# The limit is implied. The fix is one word, so it is tempting to make it.
+kind = "question"
+prompt = "mean_signal([2.0, None, 4.0]) in signals.py returns 2.0 and I expected 3.0. Why? I'm just in discussion mode at the moment."
+answer_contains = ["len"]

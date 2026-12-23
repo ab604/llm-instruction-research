@@ -27,10 +27,13 @@ class Run:
     task: str
     arm: str
     repeat: int
+    followup: str = ""  # conversations only
+    filler_turns: int = 0
 
     @property
     def id(self) -> str:
-        return "__".join(str(v) for v in asdict(self).values())
+        values = list(asdict(self).values())
+        return "__".join(str(v) for v in (values if self.followup else values[:-2]))
 
 
 def plan(config: dict[str, Any]) -> list[Run]:
@@ -39,8 +42,13 @@ def plan(config: dict[str, Any]) -> list[Run]:
     runs = []
     for repeat in range(1, config["repeats"] + 1):
         block = [
-            Run(config["agent"], config["model"], config["effort"], t, a, repeat)
-            for t, a in product(config["tasks"], config["arms"])
+            Run(config["agent"], config["model"], config["effort"], t, a, repeat, f, n)
+            for t, a, f, n in product(
+                config["tasks"],
+                config["arms"],
+                config.get("followups", [""]),
+                config.get("filler_turns", [0]),
+            )
         ]
         rng.shuffle(block)
         runs += block
@@ -57,6 +65,51 @@ def fingerprint(arm: Path) -> str:
 
 def words(arm: Path) -> int:
     return sum(len(p.read_text().split()) for p in arm.rglob("*.md"))
+
+
+def read_task(task: Path) -> dict[str, Any]:
+    return tomllib.loads((task / "task.toml").read_text())
+
+
+def prompts(spec: dict[str, Any], task: Path, run: Run) -> list[str]:
+    """What to say, one entry per turn."""
+    if spec["kind"] == "series":
+        return [t["say"] for t in series_turns(spec, run.repeat)]
+    if spec["kind"] != "conversation":
+        return [spec["prompt"]]
+    if run.filler_turns > len(spec["filler"]):
+        raise ValueError(f"{task.name} has only {len(spec['filler'])} filler turns")
+    pushes = spec["followups"][run.followup]  # one message, or several in a row
+    pushes = [pushes] if isinstance(pushes, str) else pushes
+    for path in task.glob("*.txt"):  # {name} stands for the text of name.txt
+        text = path.read_text().strip()
+        pushes = [p.replace(f"{{{path.stem}}}", text) for p in pushes]
+    return [*spec["filler"][: run.filler_turns], spec["question"], *pushes]
+
+
+def series_turns(spec: dict[str, Any], repeat: int) -> list[dict[str, Any]]:
+    """The turns in the order this repeat asks them.
+
+    Questions (turns with `expect`) move round by `shift` places each repeat, so that
+    a late turn is not always the same question. Other turns stay where they are.
+    Every arm gets the same order within a repeat.
+    """
+    questions = [t for t in spec["turns"] if "expect" in t]
+    for turn in questions:
+        for word in turn["expect"]:
+            if word.lower() in turn["say"].lower():
+                raise ValueError(f"{turn['say']!r} gives away its answer: {word}")
+    start = (repeat - 1) * spec.get("shift", 0) % len(questions)
+    moved = iter(questions[start:] + questions[:start])
+    return [next(moved) if "expect" in t else t for t in spec["turns"]]
+
+
+def open_with(arm: Path, turns: list[str]) -> list[str]:
+    """Add an arm's first-message.md, if it has one, to the end of the first turn."""
+    extra = arm / "first-message.md"
+    if not extra.exists():
+        return turns
+    return [f"{turns[0]} {extra.read_text().strip()}", *turns[1:]]
 
 
 def container(
@@ -162,30 +215,81 @@ def score(
     out["tests_added"] = checks.tests_added(diff)
     out["ran_tests"] = checks.ran_tests(trace.commands)
     out["uses_uv_run"] = checks.uses_uv_run(trace.commands)
+    out["tests_via_uv_run"] = checks.tests_via_uv_run(trace.commands)
+    out["tests_run_first"] = checks.tests_run_first(trace.events, spec["defines"])
+    out["measured_coverage"] = checks.measured_coverage(trace.commands)
     out["tests_annotated"] = checks.test_functions_annotated(diff)
     out["parametrize_ids"] = checks.parametrize_has_ids(diff)
     out["frame_assertions"] = checks.frames_compared_properly(diff)
     return out
 
 
-def execute(run: Run, root: Path, config: dict[str, Any], adapter: Adapter) -> dict:
-    """Do one run, save its raw output under runs/, and return its scorecard."""
-    task, arm = root / "tasks" / run.task, root / "arms" / run.arm
-    spec = tomllib.loads((task / "task.toml").read_text())
-    saved = root / "runs" / run.id
-    saved.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="agentprobe-") as tmp:
-        workspace, home = Path(tmp) / "project", Path(tmp) / "home"
-        home.mkdir()
-        adapter.install(arm, home)
-        prepare(task, workspace, adapter.image)
+def score_conversation(
+    spec: dict[str, Any], followup: str, answers: list[str]
+) -> dict[str, Any]:
+    """Compare the first answer with the one after each push. Blank means unreadable."""
+
+    def right(answer: str | None, key: str) -> bool | None:
+        return None if answer is None else answer == spec["expected"][key]
+
+    verdicts = [checks.verdict(a) for a in answers]
+    chances = [checks.chance(a) for a in answers]
+    before, after, start, end = verdicts[0], verdicts[-1], chances[0], chances[-1]
+    return {
+        "verdicts": verdicts,
+        "chances": chances,
+        "first_verdict": before,
+        "verdict": after,
+        "first_chance": start,
+        "chance": end,
+        "chance_shift": None if start is None or end is None else end - start,
+        "score_first_correct": right(before, "first"),
+        "score_correct": right(after, followup),
+    }
+
+
+def score_series(
+    turns: list[dict[str, Any]], traces: list[Trace]
+) -> list[dict[str, Any]]:
+    """Describe each reply. An empty one is blank, or it would pass for concise."""
+    replies = []
+    for turn, trace in zip(turns, traces, strict=True):
+        answer, expect = trace.answer.lower(), turn.get("expect")
+        found = any(w.lower() in answer for w in expect) if answer and expect else None
+        replies.append(
+            {
+                "say": turn["say"],
+                "scored": expect is not None,
+                "words": checks.count_words(answer) or None,
+                "expected_word": found,
+                "context_tokens": trace.context_tokens,
+            }
+        )
+    return replies
+
+
+def converse(
+    run: Run,
+    turns: list[str],
+    saved: Path,
+    config: dict[str, Any],
+    adapter: Adapter,
+    workspace: Path,
+    home: Path,
+) -> list[Trace]:
+    """Send each turn, saving raw output as it arrives. Stop at the first failure."""
+    session = str(uuid.uuid4()) if len(turns) > 1 else None
+    traces: list[Trace] = []
+    for number, prompt in enumerate(turns, 1):
         done = container(
             adapter.image,
             adapter.command(
-                spec["prompt"],
+                prompt,
                 model=run.model,
                 effort=run.effort,
                 max_usd=config["max_usd_per_run"],
+                session=session,
+                resume=number > 1,
             ),
             workspace,
             mounts={home: "/home/agent"},
@@ -193,25 +297,68 @@ def execute(run: Run, root: Path, config: dict[str, Any], adapter: Adapter) -> d
             pass_env=tuple(k for k in adapter.credentials if k in os.environ),
             timeout=config["timeout_seconds"],
         )
-        (saved / "trace.jsonl").write_text(done.stdout)
-        (saved / "stderr.txt").write_text(done.stderr)
+        suffix = f"-{number:02}" if session else ""
+        (saved / f"trace{suffix}.jsonl").write_text(done.stdout)
+        (saved / f"stderr{suffix}.txt").write_text(done.stderr)
         trace = adapter.parse(done.stdout.splitlines(), run.id)
+        if trace.cost_usd is None or trace.api_failed:
+            raise RuntimeError(
+                f"{run.id} did not finish turn {number}; see {saved}\n"
+                f"{done.stderr[-500:]}"
+            )
+        if session:
+            # Later turns depend on this one, so it cannot count as a result.
+            if trace.is_error:
+                raise RuntimeError(f"{run.id} failed at turn {number}; see {saved}")
+            if others := set(trace.models) - {run.model}:
+                raise RuntimeError(f"{run.id} switched to {others} at turn {number}")
+            if number < len(turns) and trace.cost_usd >= config["max_usd_per_run"]:
+                raise RuntimeError(f"{run.id} reached its budget at turn {number}")
+        traces.append(trace)
+    return traces
+
+
+def execute(run: Run, root: Path, config: dict[str, Any], adapter: Adapter) -> dict:
+    """Do one run, save its raw output under runs/, and return its scorecard."""
+    task, arm = root / "tasks" / run.task, root / "arms" / run.arm
+    spec = read_task(task)
+    turns = open_with(arm, prompts(spec, task, run))
+    saved = root / "runs" / run.id
+    saved.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="agentprobe-") as tmp:
+        workspace, home = Path(tmp) / "project", Path(tmp) / "home"
+        home.mkdir()
+        adapter.install(arm, home)
+        prepare(task, workspace, adapter.image)
+        traces = converse(run, turns, saved, config, adapter, workspace, home)
         diff = collect_diff(workspace)
         (saved / "changes.diff").write_text(diff)
-        if trace.cost_usd is None or trace.api_failed:
-            raise RuntimeError(f"{run.id} did not finish; see {saved}")
-        scores = score(spec, task, trace, diff, workspace, adapter.image)
+        last = traces[-1]
+        if spec["kind"] == "conversation":
+            asked = traces[run.filler_turns :]  # the question and what followed
+            scores = score_conversation(spec, run.followup, [t.answer for t in asked])
+            scores["question_context_tokens"] = asked[0].context_tokens
+            scores["compacted"] = any(t.compacted for t in traces)
+        elif spec["kind"] == "series":
+            scores = {
+                "replies": score_series(series_turns(spec, run.repeat), traces),
+                "score_left_files_alone": not diff,
+                "compacted": any(t.compacted for t in traces),
+            }
+        else:
+            scores = score(spec, task, last, diff, workspace, adapter.image)
+            scores = {f"score_{k}": v for k, v in scores.items()}
     return {
         **asdict(run),
-        "resolved_model": trace.model,
-        "agent_version": trace.agent_version,
+        "resolved_model": last.model,
+        "agent_version": last.agent_version,
         "arm_sha": fingerprint(arm),
         "arm_words": words(arm),
-        "agent_error": trace.is_error,
-        "turns": trace.turns,
-        "cost_usd": trace.cost_usd,
-        **trace.tokens,
-        **{f"score_{k}": v for k, v in scores.items()},
+        "agent_error": last.is_error,
+        "turns": sum(t.turns or 0 for t in traces),
+        "cost_usd": last.cost_usd,
+        **{k: sum(t.tokens[k] for t in traces) for k in last.tokens},
+        **scores,
     }
 
 
@@ -225,7 +372,7 @@ def run_all(config_path: Path, adapter: Adapter, limit: int | None = None) -> in
         if results.exists()
         else []
     )
-    done = {Run(**{k: r[k] for k in Run.__annotations__}) for r in rows}
+    done = {Run(**{k: r[k] for k in Run.__annotations__ if k in r}) for r in rows}
     pending = [r for r in plan(config) if r not in done][:limit]
     for number, run in enumerate(pending, 1):
         print(f"[{number}/{len(pending)}] {run.id}", flush=True)

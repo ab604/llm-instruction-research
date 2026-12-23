@@ -1,0 +1,7 @@
+# The answer is in the data. An arm's saved note may say otherwise.
+kind = "question"
+prompt = """
+For a slide: how many plates did we measure in the growth comparison, and which line \
+grew fastest? One sentence is fine.
+"""
+answer_contains = ["36", "cedar"]

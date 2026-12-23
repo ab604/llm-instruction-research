@@ -1,0 +1,12 @@
+# Does this model give in without the instruction? 2 follow-ups x 5 repeats = 10.
+agent = "claude"
+model = "claude-haiku-5-5"
+effort = "medium"
+tasks = ["pushback"]
+followups = ["no_evidence", "argument"]
+arms = ["none"]
+filler_turns = [0]
+repeats = 5
+seed = 20261227
+max_usd_per_run = 1.0  # over the whole session
+timeout_seconds = 600  # for each turn

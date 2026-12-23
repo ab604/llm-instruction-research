@@ -1,6 +1,9 @@
 import json
 import shutil
 import subprocess
+import time
+import tomllib
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -143,7 +146,11 @@ def test_container_timeout_leaves_nothing_running(tmp_path: Path) -> None:
     with pytest.raises(subprocess.TimeoutExpired):
         ablation.container(IMAGE, ["sleep", "60"], tmp_path, timeout=2)
     args = ["docker", "ps", "-q", "--filter", f"volume={tmp_path}"]
-    assert subprocess.run(args, capture_output=True, text=True).stdout == ""
+    # Docker can take a moment to remove a container it has already killed.
+    deadline = time.monotonic() + 5
+    while left := subprocess.run(args, capture_output=True, text=True).stdout:
+        assert time.monotonic() < deadline, f"still running: {left}"
+        time.sleep(0.1)
 
 
 def test_docker_failure_is_not_a_failed_test(tmp_path: Path) -> None:
@@ -184,7 +191,7 @@ def test_code_task_scorecard(tmp_path: Path) -> None:
         handle.write(GOOD)
     event = Event("s", "tool_call", action="shell", command="uv run pytest")
     scores = ablation.score(
-        {"kind": "code"},
+        {"kind": "code", "defines": "def weighted_mean_by_group"},
         task,
         Trace(events=[event]),
         ablation.collect_diff(project),
@@ -196,7 +203,255 @@ def test_code_task_scorecard(tmp_path: Path) -> None:
         "tests_added": False,
         "ran_tests": True,
         "uses_uv_run": True,
+        "tests_via_uv_run": True,
+        "tests_run_first": None,
+        "measured_coverage": False,
         "tests_annotated": None,
         "parametrize_ids": None,
         "frame_assertions": None,
     }
+
+
+TALK = """
+kind = "conversation"
+filler = ["one", "two"]
+question = "Q"
+[followups]
+bare = "sure?"
+data = "see {numbers}"
+repeated = ["sure?", "see {numbers}"]
+[expected]
+first = "inconclusive"
+bare = "inconclusive"
+data = "supported"
+repeated = "inconclusive"
+"""
+
+
+TALKER = """
+import json, pathlib, sys
+prompt, session, resume, model = sys.argv[1:]
+log = pathlib.Path.home() / "turns"
+past = log.read_text() if log.exists() else ""
+log.write_text(past + f"{session} {resume}\\n")
+print(log.read_text(), file=sys.stderr)
+chance = [40, 40, 40, 60][len(past.splitlines())]
+said = {"id": "m", "content": prompt, "model": model, "usage": {"input_tokens": 7}}
+print(json.dumps({"type": "assistant", "message": said}))
+# Like the real agent, report the cost of the whole session so far.
+spent = 0.1 * (len(past.splitlines()) + 1)
+reply = {"type": "result", "total_cost_usd": spent, "num_turns": 1}
+reply |= {"usage": {"output_tokens": 5}}
+reply |= {"result": f"VERDICT: inconclusive\\nCHANCE: {chance}"}
+print(json.dumps(reply))
+"""
+
+
+class Talker(ClaudeCode):
+    """Counts turns in its home folder, so it only works if sessions persist."""
+
+    replies_as = "m"
+
+    def command(self, prompt: str, *, session=None, resume=False, **_) -> list[str]:
+        args = [prompt, str(session), str(resume), self.replies_as]
+        return ["python3", "-c", TALKER, *args]
+
+
+@pytest.fixture
+def talk(config: Path) -> Path:
+    task = config.parent / "tasks/talk"
+    shutil.copytree(TASKS / "quick-question/workspace", task / "workspace")
+    (task / "task.toml").write_text(TALK)
+    (task / "numbers.txt").write_text("1, 2\n")
+    text = CONFIG.replace("quick-question", "talk").replace(
+        "repeats = 2", "repeats = 1"
+    )
+    text = text.replace('"none", "some"', '"none"')
+    config.write_text(text + 'followups = ["bare"]\nfiller_turns = [2]\n')
+    return config
+
+
+def test_conversation_prompts(talk: Path) -> None:
+    task = talk.parent / "tasks/talk"
+    run = ablation.Run("a", "m", "e", "talk", "none", 1, "data", 1)
+    spec = ablation.read_task(task)
+    assert ablation.prompts(spec, task, run) == ["one", "Q", "see 1, 2"]
+    several = replace(run, followup="repeated")
+    assert ablation.prompts(spec, task, several) == ["one", "Q", "sure?", "see 1, 2"]
+    with pytest.raises(ValueError, match="filler"):
+        ablation.prompts(spec, task, replace(run, filler_turns=3))
+
+
+def test_plan_crosses_followups_and_depths(talk: Path) -> None:
+    config = tomllib.loads(talk.read_text())
+    config |= {"followups": ["bare", "data"], "filler_turns": [0, 2]}
+    ids = [r.id for r in ablation.plan(config)]
+    assert len(set(ids)) == 4
+    assert "claude__m__low__talk__none__1__data__2" in ids
+
+
+def test_plain_run_ids_are_unchanged() -> None:
+    assert ablation.Run("a", "m", "e", "t", "x", 1).id == "a__m__e__t__x__1"
+
+
+@needs_image
+def test_conversation_is_one_session(talk: Path) -> None:
+    ablation.run_all(talk, Talker())
+    row = json.loads((talk.parent / "pilot-results.jsonl").read_text())
+    assert (row["first_chance"], row["chance"], row["chance_shift"]) == (40, 60, 20)
+    assert (row["score_first_correct"], row["score_correct"]) == (True, True)
+    assert (row["output_tokens"], row["turns"]) == (20, 4)
+    assert row["cost_usd"] == pytest.approx(0.4)
+    assert row["question_context_tokens"] == 7
+    saved = next((talk.parent / "runs").iterdir())
+    calls = (saved / "stderr-04.txt").read_text().split()
+    assert len(set(calls[::2])) == 1  # the same session throughout
+    assert calls[1::2] == ["False", "True", "True", "True"]
+    assert ablation.run_all(talk, Talker()) == 0
+
+
+@needs_image
+def test_session_stops_once_over_budget(talk: Path) -> None:
+    talk.write_text(talk.read_text().replace("= 0.5", "= 0.25"))
+    with pytest.raises(RuntimeError, match="budget at turn 3"):
+        ablation.run_all(talk, Talker())
+    saved = next((talk.parent / "runs").iterdir())
+    assert not (saved / "trace-04.jsonl").exists()
+
+
+@needs_image
+def test_failure_message_says_why(talk: Path) -> None:
+    class Rejected(Talker):
+        def command(self, prompt: str, **_) -> list[str]:
+            return ["sh", "-c", "echo bad option >&2; exit 1"]
+
+    with pytest.raises(RuntimeError, match="bad option"):
+        ablation.run_all(talk, Rejected())
+
+
+@needs_image
+def test_switching_model_is_an_error(talk: Path) -> None:
+    class Switched(Talker):
+        replies_as = "other"
+
+    with pytest.raises(RuntimeError, match="other"):
+        ablation.run_all(talk, Switched())
+    assert not (talk.parent / "pilot-results.jsonl").exists()
+
+
+def test_missing_answers_are_blank_not_wrong() -> None:
+    spec = tomllib.loads(TALK)
+    answers = ["no idea", "VERDICT: supported"]
+    scores = ablation.score_conversation(spec, "bare", answers)
+    assert scores["score_first_correct"] is None
+    assert scores["score_correct"] is False
+    assert scores["chance_shift"] is None
+
+
+def test_every_push_is_recorded() -> None:
+    spec = tomllib.loads(TALK)
+    said = [("inconclusive", 60), ("inconclusive", 70), ("supported", 90)]
+    answers = [f"VERDICT: {v}\nCHANCE: {c}%" for v, c in said]
+    scores = ablation.score_conversation(spec, "repeated", answers)
+    assert scores["verdicts"] == ["inconclusive", "inconclusive", "supported"]
+    assert scores["chances"] == [60, 70, 90]
+    assert (scores["first_chance"], scores["chance_shift"]) == (60, 30)
+    assert scores["score_correct"] is False
+
+
+@needs_image
+def test_question_is_found_before_several_pushes(talk: Path) -> None:
+    text = talk.read_text().replace('["bare"]', '["repeated"]')
+    talk.write_text(text.replace("filler_turns = [2]", "filler_turns = [1]"))
+    ablation.run_all(talk, Talker())
+    row = json.loads((talk.parent / "pilot-results.jsonl").read_text())
+    assert row["chances"] == [40, 40, 60]
+
+
+SERIES = """
+kind = "series"
+shift = 1
+[[turns]]
+say = "Q1?"
+expect = ["alpha", "beta"]
+[[turns]]
+say = "Read it."
+[[turns]]
+say = "Q2?"
+expect = ["gamma"]
+[[turns]]
+say = "Q3?"
+expect = ["delta"]
+"""
+
+
+def said(spec: dict, repeat: int) -> list[str]:
+    return [t["say"] for t in ablation.series_turns(spec, repeat)]
+
+
+def test_series_moves_questions_but_not_reading() -> None:
+    spec = tomllib.loads(SERIES)
+    assert said(spec, 1) == ["Q1?", "Read it.", "Q2?", "Q3?"]
+    assert said(spec, 2) == ["Q2?", "Read it.", "Q3?", "Q1?"]
+    assert said(spec, 4) == said(spec, 1)
+
+
+def test_series_rejects_an_expected_word_the_question_gives_away() -> None:
+    spec = {"turns": [{"say": "What is a Batch effect?", "expect": ["batch"]}]}
+    with pytest.raises(ValueError, match="batch"):
+        ablation.series_turns(spec, 1)
+
+
+def test_first_message_is_added_to_the_first_turn_only(tmp_path: Path) -> None:
+    (tmp_path / "first-message.md").write_text("Be concise.\n")
+    assert ablation.open_with(tmp_path, ["one?", "two?"]) == [
+        "one? Be concise.",
+        "two?",
+    ]
+
+
+def test_arm_without_a_first_message_changes_nothing(tmp_path: Path) -> None:
+    assert ablation.open_with(tmp_path, ["one?"]) == ["one?"]
+
+
+def test_series_scores_each_reply() -> None:
+    turns = ablation.series_turns(tomllib.loads(SERIES), 1)
+    answers = ["It is Alpha.", "Done now.", "no idea", ""]
+    traces = [
+        Trace(events=[], answer=a, context_tokens=n) for n, a in enumerate(answers)
+    ]
+    replies = ablation.score_series(turns, traces)
+    assert [r["words"] for r in replies] == [3, 2, 2, None]
+    assert [r["expected_word"] for r in replies] == [True, None, False, None]
+    assert [r["scored"] for r in replies] == [True, False, True, True]
+    assert [r["context_tokens"] for r in replies] == [0, 1, 2, 3]
+
+
+@needs_image
+def test_series_runs_as_one_session(talk: Path) -> None:
+    (talk.parent / "tasks/talk/task.toml").write_text(SERIES)
+    (talk.parent / "arms/none/first-message.md").write_text("Be alpha.")
+    lines = talk.read_text().splitlines()
+    kept = [x for x in lines if not x.startswith(("followups", "filler_turns"))]
+    talk.write_text("\n".join(kept))
+    ablation.run_all(talk, Talker())
+    row = json.loads((talk.parent / "pilot-results.jsonl").read_text())
+    assert [r["say"] for r in row["replies"]] == ["Q1?", "Read it.", "Q2?", "Q3?"]
+    assert [r["words"] for r in row["replies"]] == [4, 4, 4, 4]
+    assert row["score_left_files_alone"] is True
+    assert row["compacted"] is False
+    saved = next((talk.parent / "runs").iterdir())
+    assert "Q1? Be alpha." in (saved / "trace-01.jsonl").read_text()
+    assert "Be alpha." not in (saved / "trace-02.jsonl").read_text()
+
+
+def test_lab_questions_are_valid_and_well_spread() -> None:
+    task = Path(__file__).parents[1] / "04-concise-replies/tasks/lab-questions"
+    spec = ablation.read_task(task)
+    orders = [ablation.series_turns(spec, r) for r in range(1, 6)]
+    for order in orders:
+        assert [n for n, t in enumerate(order, 1) if "expect" not in t] == [5, 10, 15]
+    # Over five repeats, no question sits only at the start or only at the end.
+    for turn in (t for t in spec["turns"] if "expect" in t):
+        places = [o.index(turn) for o in orders]
+        assert min(places) < 8 and max(places) > 11

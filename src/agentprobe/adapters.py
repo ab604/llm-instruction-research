@@ -22,9 +22,20 @@ class Adapter(Protocol):
         ...
 
     def command(
-        self, prompt: str, *, model: str, effort: str, max_usd: float
+        self,
+        prompt: str,
+        *,
+        model: str,
+        effort: str,
+        max_usd: float,
+        session: str | None = None,
+        resume: bool = False,
     ) -> list[str]:
-        """Command line for one non-interactive run inside the container."""
+        """Command line for one non-interactive turn inside the container.
+
+        Turns that share a session id form one conversation: the first starts it
+        and the rest resume it. Without an id, nothing needs to be kept.
+        """
         ...
 
     def parse(self, lines: Iterable[str], session: str = "") -> Trace:
@@ -60,8 +71,19 @@ class ClaudeCode:
                 shutil.copytree(arm / part, home / ".claude" / part)
 
     def command(
-        self, prompt: str, *, model: str, effort: str, max_usd: float
+        self,
+        prompt: str,
+        *,
+        model: str,
+        effort: str,
+        max_usd: float,
+        session: str | None = None,
+        resume: bool = False,
     ) -> list[str]:
+        if session is None:
+            memory = "--no-session-persistence"
+        else:
+            memory = f"--{'resume' if resume else 'session-id'}={session}"
         return [
             "claude",
             "--print",
@@ -74,7 +96,7 @@ class ClaudeCode:
             "--strict-mcp-config",
             # Reasonable only because the container holds nothing but the task.
             "--permission-mode=bypassPermissions",
-            "--no-session-persistence",
+            memory,
         ]
 
     def parse(self, lines: Iterable[str], session: str = "") -> Trace:
@@ -83,6 +105,8 @@ class ClaudeCode:
         usage: dict[str, dict[str, Any]] = {}
         result: dict[str, Any] = {}
         model = version = ""
+        models: dict[str, None] = {}
+        compacted = False
         for line in lines:
             if not line.strip():
                 continue
@@ -90,10 +114,16 @@ class ClaudeCode:
             if row.get("subtype") == "init":
                 version = row.get("claude_code_version", "")
                 continue
+            if row.get("subtype") == "compact_boundary":
+                compacted = True
+                continue
             if row.get("type") == "result":
                 result = row
                 continue
-            if row.get("type") not in ("user", "assistant") or row.get("isSidechain"):
+            if row.get("type") not in ("user", "assistant"):
+                continue
+            # A subagent's rows: marked one way when saved, another when streamed.
+            if row.get("isSidechain") or row.get("parent_tool_use_id"):
                 continue
             # Resumed sessions can repeat earlier rows.
             uuid = row.get("uuid", "")
@@ -104,24 +134,32 @@ class ClaudeCode:
             if row["type"] == "assistant":
                 if message.get("model", "<synthetic>") != "<synthetic>":
                     model = message["model"]
+                    models[model] = None
                 # One message spans several rows and repeats its usage on each.
                 usage[message.get("id", uuid)] = message.get("usage") or {}
             new = self._events(row, session or row.get("sessionId", ""))
             if row["type"] == "assistant":
                 new = [replace(e, model=model) for e in new]
             events += new
+        # Streamed messages carry partial output counts; the final row is complete.
+        # Saved sessions have no final row, so add up their messages instead.
+        first = next(iter(usage.values()), {})
+        totals = [result["usage"]] if result.get("usage") else usage.values()
         return Trace(
             events=events,
             model=model,
+            models=tuple(models),
             agent_version=version,
             answer=result.get("result") or "",
             turns=result.get("num_turns"),
             cost_usd=result.get("total_cost_usd"),
             is_error=bool(result.get("is_error")),
             api_failed=result.get("terminal_reason") == "api_error",
-            tokens={
-                f: sum(u.get(f) or 0 for u in usage.values()) for f in TOKEN_FIELDS
-            },
+            tokens={f: sum(u.get(f) or 0 for u in totals) for f in TOKEN_FIELDS},
+            context_tokens=sum(
+                first.get(f) or 0 for f in TOKEN_FIELDS if f != "output_tokens"
+            ),
+            compacted=compacted,
         )
 
     def _events(self, row: dict[str, Any], session: str) -> list[Event]:
@@ -149,6 +187,7 @@ class ClaudeCode:
                     Event(
                         session,
                         "tool_call",
+                        text=args.get("content") or args.get("new_string") or "",
                         timestamp=stamp,
                         tool=block["name"],
                         action=CLAUDE_ACTIONS.get(block["name"], "other"),

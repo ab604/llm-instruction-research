@@ -1,0 +1,58 @@
+# Rules
+
+- Write Rust doc comments with three slashes.
+- Put LaTeX figures in a `figures/` folder.
+- Put R package imports in DESCRIPTION, never in a script.
+- Write Helm values in camelCase.
+- Use a separate schema for staging tables.
+- Put Java constants at the top of the class.
+- Keep CSS custom properties in one file.
+- Give each Quarto document a `title` and a `date`.
+- Use `renv` for R projects that will be shared.
+- Record the genome build in every BED file name.
+- Add a health check to every web service.
+- Close every Jira ticket with a one-line reason.
+- Use `lintr` defaults for R packages.
+- Use HTTPS for every Maven repository.
+- Write changelog entries in the past tense.
+- Put alt text on every image in a web page.
+- Use logical units, not pixels, in Android layouts.
+- Keep Lua modules free of globals.
+- Pin GitHub Actions to a full commit hash.
+- Give Excel exports a frozen header row.
+- Name database migrations with a timestamp.
+- Name React components in PascalCase, one to a file.
+- Set a memory limit on every container in a compose file.
+- Order CSS properties alphabetically.
+- Name Dockerfiles after the service they build.
+- Write the failing test first and run it, then write the code.
+- Measure test coverage before you finish.
+- Annotate test functions, including `-> None`.
+- Give every `parametrize` its `ids=`.
+- Run Python tools through `uv run`.
+- Compare data frames with `assert_frame_equal`, never `==`.
+- Write shell scripts with `set -euo pipefail` on the second line.
+- Set an explicit time zone in every cron job.
+- Add an index to every SQL foreign key.
+- Use `case_when()` instead of nested `ifelse()` in R.
+- Keep Ansible roles free of hard-coded host names.
+- Name Snakemake rules with a verb.
+- Use snake_case for BigQuery column names.
+- Give every SQL table a singular name.
+- Use tabs, not spaces, in Makefiles.
+- End every Go error message without a full stop.
+- Set `strict` to true in every tsconfig file.
+- Use semantic HTML elements before reaching for `div`.
+- Store Kubernetes secrets outside the manifest.
+- Compress PNG images before adding them to a website.
+- Use British spelling in user manuals.
+- Name S3 buckets with the team name first.
+- Give every Grafana panel a unit.
+- Use `ggsave()` with an explicit width and height.
+- Store large binary files with Git LFS.
+- Keep Swift view bodies under 50 lines.
+- Keep Terraform state in a remote backend.
+- Quote all variables in Bash.
+- Keep Perl scripts under 200 lines.
+- Avoid `SELECT *` in saved queries.
+- Use ISO 8601 dates in file names.

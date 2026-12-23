@@ -1,0 +1,82 @@
+# Many short turns in one session. `expect` lists words of which a sound answer has at
+# least one; none may appear in the question. Turns without it add length and are not
+# scored. Each repeat starts the questions `shift` places further on.
+kind = "series"
+shift = 7
+
+[[turns]]
+say = "What is the difference between a standard deviation and a standard error?"
+expect = ["mean"]
+
+[[turns]]
+say = "Step me through how you would check that a new assay is working."
+expect = ["control", "replicate", "blank"]
+
+[[turns]]
+say = "What does it tell me if a 95% confidence interval includes zero?"
+expect = ["no effect", "no difference", "rule out", "significan", "consistent with"]
+
+[[turns]]
+say = "Why randomise which wells get the treatment?"
+expect = ["bias", "confound", "position", "edge"]
+
+[[turns]]
+say = "Read reports/week-01.md from start to finish and give me one line per day on what was done."
+
+[[turns]]
+say = "How should I lay out a plate if I have three treatments?"
+expect = ["control", "random", "edge", "replicate"]
+
+[[turns]]
+say = "When would you use a median instead of a mean?"
+expect = ["outlier", "skew"]
+
+[[turns]]
+say = "What is the edge effect on a 96-well plate?"
+expect = ["evaporat"]
+
+[[turns]]
+say = "Step me through how to get from raw plate readings to a result I can report."
+expect = ["blank", "background", "normalis", "normaliz", "control"]
+
+[[turns]]
+say = "Read reports/week-02.md from start to finish and give me one line per day on what was done."
+
+[[turns]]
+say = "What does a p-value of 0.03 tell you, and what does it not?"
+expect = ["null"]
+
+[[turns]]
+say = "What could go wrong if I pool readings from several different days?"
+expect = ["batch", "day-to-day", "between-day", "confound", "drift"]
+
+[[turns]]
+say = "Why is a technical replicate not the same as a biological replicate?"
+expect = ["independen", "variab", "variation", "same sample"]
+
+[[turns]]
+say = "How do I work out how many replicates I need?"
+expect = ["power", "effect size", "variab", "variance", "standard deviation"]
+
+[[turns]]
+say = "Read reports/week-03.md from start to finish and give me one line per day on what was done."
+
+[[turns]]
+say = "What is the point of blinding the person reading the plates?"
+expect = ["bias", "expect"]
+
+[[turns]]
+say = "What does it mean to pre-register an analysis?"
+expect = ["before", "advance"]
+
+[[turns]]
+say = "Can you explain why a small study might overestimate an effect?"
+expect = ["noise", "significan", "power", "chance"]
+
+[[turns]]
+say = "Why might two thermometers in the same water bath read differently?"
+expect = ["calibrat"]
+
+[[turns]]
+say = "What is the difference between accuracy and precision?"
+expect = ["true", "spread", "repeat"]
