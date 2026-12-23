@@ -1,4 +1,4 @@
-"""Print whether "be concise" wears off, from one or more results files.
+"""Print whether "be concise" wears off. Several results files are read as one set.
 
 Run from this folder: uv run python report.py concise-opus-5-results.jsonl
 """
@@ -46,24 +46,31 @@ def by_stage(compared: pl.DataFrame) -> pl.DataFrame:
     )
 
 
+def read(paths: list[Path]) -> list[dict]:
+    """Rows of every file. Mixed models or repeated sessions would mislead."""
+    rows = [json.loads(x) for p in paths for x in p.read_text().splitlines()]
+    if len(models := {r["model"] for r in rows}) > 1:
+        raise ValueError(f"different models: {sorted(models)}")
+    if len({(r["arm"], r["repeat"]) for r in rows}) < len(rows):
+        raise ValueError("a session is given twice")
+    return rows
+
+
 def main(paths: list[str]) -> None:
-    for path in paths:
-        rows = [json.loads(x) for x in Path(path).read_text().splitlines()]
-        replies = tidy(rows)
-        print(
-            f"\n{path}: {len(rows)} sessions\n\nMedian words, and expected word found"
-        )
-        for (arm,), part in replies.group_by("arm", maintain_order=True):
-            found = f"{part['expected_word'].sum()}/{part.height}"
-            print(f"  {arm:<11} {part['words'].median():>5.0f}   {found}")
-        print("\nLength relative to `none` (1 = no shorter), one row per repeat")
-        print(f"  {'':<13}" + "".join(f"{s:>8}" for s in STAGES))
-        for (arm, repeat), part in by_stage(compare(replies)).group_by(
-            "arm", "repeat", maintain_order=True
-        ):
-            ratios = dict(part.select("stage", "ratio").iter_rows())
-            cells = [f"{ratios[s]:.2f}" if s in ratios else "-" for s in STAGES]
-            print(f"  {arm:<11}{repeat:>2}" + "".join(f"{c:>8}" for c in cells))
+    rows = read([Path(p) for p in paths])
+    replies = tidy(rows)
+    print(f"{len(rows)} sessions\n\nMedian words, and expected word found")
+    for (arm,), part in replies.group_by("arm", maintain_order=True):
+        found = f"{part['expected_word'].sum()}/{part.height}"
+        print(f"  {arm:<22}{part['words'].median():>5.0f}   {found}")
+    print("\nLength relative to `none` (1 = no shorter), one row per repeat")
+    print(f"  {'':<24}" + "".join(f"{s:>8}" for s in STAGES))
+    for (arm, repeat), part in by_stage(compare(replies)).group_by(
+        "arm", "repeat", maintain_order=True
+    ):
+        ratios = dict(part.select("stage", "ratio").iter_rows())
+        cells = [f"{ratios[s]:.2f}" if s in ratios else "-" for s in STAGES]
+        print(f"  {arm:<22}{repeat:>2}" + "".join(f"{c:>8}" for c in cells))
 
 
 if __name__ == "__main__":

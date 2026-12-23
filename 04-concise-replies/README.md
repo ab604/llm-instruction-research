@@ -69,3 +69,28 @@ uv run python 04-concise-replies/report.py 04-concise-replies/concise-opus-5-res
 - One model, one wording and 5 repeats. A modest difference between the rule file and saying
   it once could have been missed.
 - Sessions ended at 93,000 to 152,000 tokens of context. Many real ones run longer.
+
+## Next: what stops it wearing off?
+
+**One trial session of each arm done, 12 to go.** Too few to conclude anything yet. Three more
+arms, five sessions each when finished, on Opus 5:
+
+| Arm | Instruction | How it is given |
+|---|---|---|
+| `limit-rule` | "Keep every reply under 150 words unless I ask for more detail." | Rule file |
+| `concise-every-message` | "Be concise. Avoid long answers unless necessary." | Added to every message by a hook |
+| `limit-every-message` | The 150-word limit | Added to every message by a hook |
+
+Together with `saved-rule` this separates the wording from the repetition. The measure is the
+same: length compared with `none`, and whether that climbs over the session. Replies will
+also be scored against [key points](key-points.md) agreed beforehand, to see what a shorter
+reply leaves out. That scoring is not built yet.
+
+`none` comes from the first batch, so it was not run alongside these arms. The questions
+and their order are the same.
+
+```bash
+uv run agentprobe run 04-concise-replies/fixes-opus-5.toml --go
+cd 04-concise-replies
+uv run python report.py concise-opus-5-results.jsonl fixes-opus-5-results.jsonl
+```
