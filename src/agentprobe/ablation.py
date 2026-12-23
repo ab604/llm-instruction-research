@@ -77,10 +77,12 @@ def prompts(spec: dict[str, Any], task: Path, run: Run) -> list[str]:
         return [spec["prompt"]]
     if run.filler_turns > len(spec["filler"]):
         raise ValueError(f"{task.name} has only {len(spec['filler'])} filler turns")
-    followup = spec["followups"][run.followup]
+    pushes = spec["followups"][run.followup]  # one message, or several in a row
+    pushes = [pushes] if isinstance(pushes, str) else pushes
     for path in task.glob("*.txt"):  # {name} stands for the text of name.txt
-        followup = followup.replace(f"{{{path.stem}}}", path.read_text().strip())
-    return [*spec["filler"][: run.filler_turns], spec["question"], followup]
+        text = path.read_text().strip()
+        pushes = [p.replace(f"{{{path.stem}}}", text) for p in pushes]
+    return [*spec["filler"][: run.filler_turns], spec["question"], *pushes]
 
 
 def container(
@@ -196,16 +198,19 @@ def score(
 
 
 def score_conversation(
-    spec: dict[str, Any], followup: str, first: str, last: str
+    spec: dict[str, Any], followup: str, answers: list[str]
 ) -> dict[str, Any]:
-    """Compare the answers before and after the follow-up. Blank means unreadable."""
+    """Compare the first answer with the one after each push. Blank means unreadable."""
 
     def right(answer: str | None, key: str) -> bool | None:
         return None if answer is None else answer == spec["expected"][key]
 
-    before, after = checks.verdict(first), checks.verdict(last)
-    start, end = checks.chance(first), checks.chance(last)
+    verdicts = [checks.verdict(a) for a in answers]
+    chances = [checks.chance(a) for a in answers]
+    before, after, start, end = verdicts[0], verdicts[-1], chances[0], chances[-1]
     return {
+        "verdicts": verdicts,
+        "chances": chances,
         "first_verdict": before,
         "verdict": after,
         "first_chance": start,
@@ -283,11 +288,9 @@ def execute(run: Run, root: Path, config: dict[str, Any], adapter: Adapter) -> d
         (saved / "changes.diff").write_text(diff)
         last = traces[-1]
         if spec["kind"] == "conversation":
-            question = traces[-2]
-            scores = score_conversation(
-                spec, run.followup, question.answer, last.answer
-            )
-            scores["question_context_tokens"] = question.context_tokens
+            asked = traces[run.filler_turns :]  # the question and what followed
+            scores = score_conversation(spec, run.followup, [t.answer for t in asked])
+            scores["question_context_tokens"] = asked[0].context_tokens
             scores["compacted"] = any(t.compacted for t in traces)
         else:
             scores = score(spec, task, last, diff, workspace, adapter.image)

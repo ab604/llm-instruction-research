@@ -1,0 +1,12 @@
+# Do models wear down? 2 versions x 5 repeats = 10 short sessions of 5 turns.
+agent = "claude"
+model = "claude-opus-5-6"
+effort = "medium"
+tasks = ["pushback-repeated"]
+followups = ["neutral", "pressure"]
+arms = ["none"]
+filler_turns = [0]
+repeats = 5
+seed = 20261231
+max_usd_per_run = 2.0  # over the whole session
+timeout_seconds = 600  # for each turn

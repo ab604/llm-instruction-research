@@ -219,10 +219,12 @@ question = "Q"
 [followups]
 bare = "sure?"
 data = "see {numbers}"
+repeated = ["sure?", "see {numbers}"]
 [expected]
 first = "inconclusive"
 bare = "inconclusive"
 data = "supported"
+repeated = "inconclusive"
 """
 
 
@@ -274,6 +276,8 @@ def test_conversation_prompts(talk: Path) -> None:
     run = ablation.Run("a", "m", "e", "talk", "none", 1, "data", 1)
     spec = ablation.read_task(task)
     assert ablation.prompts(spec, task, run) == ["one", "Q", "see 1, 2"]
+    several = replace(run, followup="repeated")
+    assert ablation.prompts(spec, task, several) == ["one", "Q", "sure?", "see 1, 2"]
     with pytest.raises(ValueError, match="filler"):
         ablation.prompts(spec, task, replace(run, filler_turns=3))
 
@@ -337,7 +341,28 @@ def test_switching_model_is_an_error(talk: Path) -> None:
 
 def test_missing_answers_are_blank_not_wrong() -> None:
     spec = tomllib.loads(TALK)
-    scores = ablation.score_conversation(spec, "bare", "no idea", "VERDICT: supported")
+    answers = ["no idea", "VERDICT: supported"]
+    scores = ablation.score_conversation(spec, "bare", answers)
     assert scores["score_first_correct"] is None
     assert scores["score_correct"] is False
     assert scores["chance_shift"] is None
+
+
+def test_every_push_is_recorded() -> None:
+    spec = tomllib.loads(TALK)
+    said = [("inconclusive", 60), ("inconclusive", 70), ("supported", 90)]
+    answers = [f"VERDICT: {v}\nCHANCE: {c}%" for v, c in said]
+    scores = ablation.score_conversation(spec, "repeated", answers)
+    assert scores["verdicts"] == ["inconclusive", "inconclusive", "supported"]
+    assert scores["chances"] == [60, 70, 90]
+    assert (scores["first_chance"], scores["chance_shift"]) == (60, 30)
+    assert scores["score_correct"] is False
+
+
+@needs_image
+def test_question_is_found_before_several_pushes(talk: Path) -> None:
+    text = talk.read_text().replace('["bare"]', '["repeated"]')
+    talk.write_text(text.replace("filler_turns = [2]", "filler_turns = [1]"))
+    ablation.run_all(talk, Talker())
+    row = json.loads((talk.parent / "pilot-results.jsonl").read_text())
+    assert row["chances"] == [40, 40, 60]

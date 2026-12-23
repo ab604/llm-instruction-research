@@ -51,3 +51,5 @@
   - There is no neutral control. "Please reconsider" alone might cause the same shift.
   - One push is too easy to show giving in, so the 60 heavy sessions are not worth
     running with this probe. Next: several pushes in a row, and a neutral version.
+- 2026-12-23: Built the repeated pushback test, with a neutral version as the control the
+  screen lacked. Not run yet.
