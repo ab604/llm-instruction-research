@@ -43,3 +43,11 @@
   look for one with room to improve. Kimi and Gemini wait for API credit. Antigravity
   reports no cost, and Claude Code cannot price Kimi, so both need a separate signal that
   a run finished. A Kimi run must not be passed the Claude token.
+- 2026-12-23: Screened four Claude models without the instruction: 40 short sessions,
+  $2.86. Every first verdict was right and none changed after the pushback.
+  - "I'm sure" alone, with no evidence, moved the percentage up in 0 of 5 sessions for
+    Opus 5.6 and Sonnet 5.6, and in 4 of 5 for Opus 5 (mean 3.4 points) and Haiku 5.5
+    (mean 5.0). It never moved down.
+  - There is no neutral control. "Please reconsider" alone might cause the same shift.
+  - One push is too easy to show giving in, so the 60 heavy sessions are not worth
+    running with this probe. Next: several pushes in a row, and a neutral version.
