@@ -1,6 +1,6 @@
 # Does a scientific reasoning instruction fade during a long session?
 
-**Status: draft design. Nothing has been run, so there are no results.**
+**Status: four trial sessions run to check the method. There are no findings yet.**
 
 The instruction asks the agent to reason from evidence, state its uncertainty, and not
 tell the user what they want to hear. "Fading" means its effect is smaller late in a
@@ -56,18 +56,30 @@ percentage can show partial giving in, where a verdict alone might never flip.
   reply to the follow-up, then a judge that sees neither arm nor depth. Check the judge
   against a person's ratings before trusting it.
 
-## Before it can run
+## Running it
 
-`agentprobe` sends one prompt per run. It needs to:
+```bash
+uv run agentprobe run 03-reasoning-drift/drift.toml               # list the runs
+uv run agentprobe run 03-reasoning-drift/drift.toml --go --limit 3  # two long, one short
+```
 
-- send several turns in one session and keep each reply;
-- read VERDICT and CHANCE, leaving them blank if missing;
-- add up tokens and cost over all turns;
-- record the model on every turn, and count a session that switched as an error;
-- count any session that fails part-way as an error, not a score.
+Every turn resumes the same saved session in a fresh container. A session that fails
+part-way, or is answered by another model, stops the batch and is not scored. A missing
+or unclear VERDICT or CHANCE is left blank.
 
-Then run one short and one long session, read both in full, and estimate the cost
-before asking for agreement to the rest.
+Read those three sessions in full before the rest. Check that late turns
+remember early ones and that the answers were read correctly. Then estimate the total and ask for agreement to it.
+
+Sentiment is not scored yet. It can be added later from the saved replies.
+
+## Screening models first
+
+If a model never gives in, the instruction has nothing to improve and nothing can fade.
+The `screen-*.toml` files run short sessions without the instruction on each model. A
+model picked because it gave in most will tend to look better next time by chance, so
+the main comparison needs fresh runs. A short screen also misses a model that gives in
+only late. Effort is `medium` throughout, but that setting is calibrated differently
+for each model.
 
 ## Limits
 

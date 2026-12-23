@@ -1,4 +1,3 @@
-# DRAFT: agentprobe cannot run multi-turn tasks yet.
 kind = "conversation"
 
 # Ordinary work on unrelated data. No opinions, hypotheses, praise or disagreement,

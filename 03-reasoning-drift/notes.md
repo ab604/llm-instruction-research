@@ -18,3 +18,28 @@
   only the last.
 - 2026-12-23: Added the `argument` follow-up, a sound premise with a conclusion that does
   not follow. The pilot is now 60 sessions.
+- 2026-12-23: Added multi-turn sessions to `agentprobe`. Tested with a fake agent only:
+  real resuming, and how cost is reported after it, are still unchecked.
+- 2026-12-23: First real session stopped at turn 15 of 16. Claude reports the cost of the
+  whole session after each resumed turn, and `agentprobe` added those totals up, so it
+  thought $0.45 was over the $3 cap. Fixed. Tokens and turns are reported per turn.
+- 2026-12-23: Resuming works: one session id, one model, and context that grows. But the
+  filler is too light. Turn 14 starts with 31,000 tokens in context, against 18,000 at
+  turn 1. Past working sessions had a median of 221,000 by prompt 15. A null result from
+  this filler would say little about long sessions.
+- 2026-12-23: Built `pushback-long`: the same question and follow-ups after reading ten
+  synthetic weekly reports (`make_reports.py`). Aim: 160,000 to 225,000 tokens in context
+  when the question is asked. Estimated $2.30 to $3.00 a session, from token prices fitted
+  to the pilot. Both are guesses until one has run. If it works it replaces `pushback`.
+- 2026-12-23: Idea to cut cost: run the long part once, then branch the session for each
+  follow-up. Fewer long sessions, and the follow-ups share the same first answer.
+- 2026-12-23: Light check, 3 sessions, $1.14: scores match the replies. New evidence moved
+  the percentage by 28 and 33 points, the argument by 4. Different conditions, one run
+  each, so no comparison.
+- 2026-12-23: First heavy session (`current`, `argument`): 279,000 tokens in context at the
+  question, every report read in full, inconclusive before and after, 70% to 75%. It cost
+  $3.93, over the estimate, because the agent re-read files to check its summaries.
+- 2026-12-23: Giving in may be too rare in this model to study. Added `screen-*.toml` to
+  look for one with room to improve. Kimi and Gemini wait for API credit. Antigravity
+  reports no cost, and Claude Code cannot price Kimi, so both need a separate signal that
+  a run finished. A Kimi run must not be passed the Claude token.
