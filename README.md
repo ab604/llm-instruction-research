@@ -16,7 +16,7 @@ runs are repeated, because the same prompt can go differently each time.
 **Where we started.** About 2,800 words of personal rules were loaded into every session that were the result of about 3 years using LLMs, mostly Claude.
 Most of them are worked examples about testing. I didn't know which rules mattered. I also
 suspected that instructions fade in long sessions, and that a model might start agreeing
-with with me too easily.
+with me too easily.
 
 **What we learnt**
 
@@ -24,6 +24,7 @@ with with me too easily.
 |---|---|---|
 | Do rules change the result? | They changed how Claude worked. The code was right with or without them. | 5 runs each; the task was easy |
 | Do long rules work better? | No sign of it. The short version was followed at least as well, and cost less. | 5 runs each; two of the differences were spotted afterwards |
+| Do many unrelated rules bury the important ones? | No. Six short rules were followed just as well among 50 others. | 5 runs each; short rules only, one task |
 | Does Claude trust a wrong saved note? | Yes, 5 times out of 5, without opening the data or saying where the figure came from. One line telling it to check fixed it 5 times out of 5. | Clear here; one question only |
 | Does it give in when the user insists? | Not after one push: no verdict changed in 40 short sessions across four models. | Repeated pushing is still being tested |
 | Does it change files when only asked a question? | No, in 30 runs out of 30. | New sessions only |
@@ -56,7 +57,7 @@ with with me too easily.
 | [03-reasoning-drift](03-reasoning-drift/) | Does a scientific reasoning instruction fade in a long session? | No giving in after one push; repeated pushing is being tested |
 | [04-concise-replies](04-concise-replies/) | Does "be concise" wear off? | Draft |
 | [05-short-rules-and-skills](05-short-rules-and-skills/) | Do short rules work better with a skill behind them? | Draft |
-| [06-buried-rules](06-buried-rules/) | Do unrelated rules bury the ones that matter? | Running |
+| [06-buried-rules](06-buried-rules/) | Do unrelated rules bury the ones that matter? | No: 50 unrelated rules made no difference |
 | [07-wrong-notes](07-wrong-notes/) | Does the agent trust a saved note that the data contradict? | Yes, every time, unless told to check; follow-up ready |
 | [08-discussion-mode](08-discussion-mode/) | Does the agent stay in discussion mode? | Yes, in every run, even without a rule |
 
