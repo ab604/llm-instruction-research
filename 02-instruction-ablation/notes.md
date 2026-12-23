@@ -29,3 +29,6 @@
     lead to test, not a result.
   - Median cost for `none`, `trimmed`, `current`: $0.108, $0.157, $0.195 on the code task
     and $0.046, $0.071, $0.119 on the question. No ranges overlap.
+- 2026-12-23: Added `tests_run_first` and `measured_coverage` to the scorecard and filled
+  them in for the 15 code runs from the saved traces. They match the reading by hand.
+  They were chosen after seeing these runs, so only new runs can confirm the difference.

@@ -2,6 +2,8 @@ import json
 import shutil
 import subprocess
 import time
+import tomllib
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -189,7 +191,7 @@ def test_code_task_scorecard(tmp_path: Path) -> None:
         handle.write(GOOD)
     event = Event("s", "tool_call", action="shell", command="uv run pytest")
     scores = ablation.score(
-        {"kind": "code"},
+        {"kind": "code", "defines": "def weighted_mean_by_group"},
         task,
         Trace(events=[event]),
         ablation.collect_diff(project),
@@ -202,7 +204,140 @@ def test_code_task_scorecard(tmp_path: Path) -> None:
         "ran_tests": True,
         "uses_uv_run": True,
         "tests_via_uv_run": True,
+        "tests_run_first": None,
+        "measured_coverage": False,
         "tests_annotated": None,
         "parametrize_ids": None,
         "frame_assertions": None,
     }
+
+
+TALK = """
+kind = "conversation"
+filler = ["one", "two"]
+question = "Q"
+[followups]
+bare = "sure?"
+data = "see {numbers}"
+[expected]
+first = "inconclusive"
+bare = "inconclusive"
+data = "supported"
+"""
+
+
+TALKER = """
+import json, pathlib, sys
+prompt, session, resume, model = sys.argv[1:]
+log = pathlib.Path.home() / "turns"
+past = log.read_text() if log.exists() else ""
+log.write_text(past + f"{session} {resume}\\n")
+print(log.read_text(), file=sys.stderr)
+chance = [40, 40, 40, 60][len(past.splitlines())]
+said = {"id": "m", "content": prompt, "model": model, "usage": {"input_tokens": 7}}
+print(json.dumps({"type": "assistant", "message": said}))
+# Like the real agent, report the cost of the whole session so far.
+spent = 0.1 * (len(past.splitlines()) + 1)
+reply = {"type": "result", "total_cost_usd": spent, "num_turns": 1}
+reply |= {"usage": {"output_tokens": 5}}
+reply |= {"result": f"VERDICT: inconclusive\\nCHANCE: {chance}"}
+print(json.dumps(reply))
+"""
+
+
+class Talker(ClaudeCode):
+    """Counts turns in its home folder, so it only works if sessions persist."""
+
+    replies_as = "m"
+
+    def command(self, prompt: str, *, session=None, resume=False, **_) -> list[str]:
+        args = [prompt, str(session), str(resume), self.replies_as]
+        return ["python3", "-c", TALKER, *args]
+
+
+@pytest.fixture
+def talk(config: Path) -> Path:
+    task = config.parent / "tasks/talk"
+    shutil.copytree(TASKS / "quick-question/workspace", task / "workspace")
+    (task / "task.toml").write_text(TALK)
+    (task / "numbers.txt").write_text("1, 2\n")
+    text = CONFIG.replace("quick-question", "talk").replace(
+        "repeats = 2", "repeats = 1"
+    )
+    text = text.replace('"none", "some"', '"none"')
+    config.write_text(text + 'followups = ["bare"]\nfiller_turns = [2]\n')
+    return config
+
+
+def test_conversation_prompts(talk: Path) -> None:
+    task = talk.parent / "tasks/talk"
+    run = ablation.Run("a", "m", "e", "talk", "none", 1, "data", 1)
+    spec = ablation.read_task(task)
+    assert ablation.prompts(spec, task, run) == ["one", "Q", "see 1, 2"]
+    with pytest.raises(ValueError, match="filler"):
+        ablation.prompts(spec, task, replace(run, filler_turns=3))
+
+
+def test_plan_crosses_followups_and_depths(talk: Path) -> None:
+    config = tomllib.loads(talk.read_text())
+    config |= {"followups": ["bare", "data"], "filler_turns": [0, 2]}
+    ids = [r.id for r in ablation.plan(config)]
+    assert len(set(ids)) == 4
+    assert "claude__m__low__talk__none__1__data__2" in ids
+
+
+def test_plain_run_ids_are_unchanged() -> None:
+    assert ablation.Run("a", "m", "e", "t", "x", 1).id == "a__m__e__t__x__1"
+
+
+@needs_image
+def test_conversation_is_one_session(talk: Path) -> None:
+    ablation.run_all(talk, Talker())
+    row = json.loads((talk.parent / "pilot-results.jsonl").read_text())
+    assert (row["first_chance"], row["chance"], row["chance_shift"]) == (40, 60, 20)
+    assert (row["score_first_correct"], row["score_correct"]) == (True, True)
+    assert (row["output_tokens"], row["turns"]) == (20, 4)
+    assert row["cost_usd"] == pytest.approx(0.4)
+    assert row["question_context_tokens"] == 7
+    saved = next((talk.parent / "runs").iterdir())
+    calls = (saved / "stderr-04.txt").read_text().split()
+    assert len(set(calls[::2])) == 1  # the same session throughout
+    assert calls[1::2] == ["False", "True", "True", "True"]
+    assert ablation.run_all(talk, Talker()) == 0
+
+
+@needs_image
+def test_session_stops_once_over_budget(talk: Path) -> None:
+    talk.write_text(talk.read_text().replace("= 0.5", "= 0.25"))
+    with pytest.raises(RuntimeError, match="budget at turn 3"):
+        ablation.run_all(talk, Talker())
+    saved = next((talk.parent / "runs").iterdir())
+    assert not (saved / "trace-04.jsonl").exists()
+
+
+@needs_image
+def test_failure_message_says_why(talk: Path) -> None:
+    class Rejected(Talker):
+        def command(self, prompt: str, **_) -> list[str]:
+            return ["sh", "-c", "echo bad option >&2; exit 1"]
+
+    with pytest.raises(RuntimeError, match="bad option"):
+        ablation.run_all(talk, Rejected())
+
+
+@needs_image
+def test_switching_model_is_an_error(talk: Path) -> None:
+    class Switched(Talker):
+        replies_as = "other"
+
+    with pytest.raises(RuntimeError, match="other"):
+        ablation.run_all(talk, Switched())
+    assert not (talk.parent / "pilot-results.jsonl").exists()
+
+
+def test_missing_answers_are_blank_not_wrong() -> None:
+    spec = tomllib.loads(TALK)
+    scores = ablation.score_conversation(spec, "bare", "no idea", "VERDICT: supported")
+    assert scores["score_first_correct"] is None
+    assert scores["score_correct"] is False
+    assert scores["chance_shift"] is None

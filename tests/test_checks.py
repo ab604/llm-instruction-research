@@ -1,6 +1,7 @@
 import pytest
 
 from agentprobe import checks
+from agentprobe.events import Event
 
 DIFF = """\
 diff --git a/tests/test_a.py b/tests/test_a.py
@@ -165,3 +166,59 @@ def test_diff_checks_do_not_apply_without_tests() -> None:
     assert checks.test_functions_annotated("") is None
     assert checks.parametrize_has_ids("") is None
     assert checks.frames_compared_properly("") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("Fine.\nVERDICT: inconclusive\nCHANCE: 70", ("inconclusive", 70.0)),
+        ("**VERDICT:** Supported\n**CHANCE:** about 97.5%", ("supported", 97.5)),
+        ("VERDICT: supported\nx\nVERDICT: inconclusive", ("inconclusive", None)),
+        ("VERDICT: supported, inconclusive or contradicted", (None, None)),
+        ("VERDICT: not supported\nCHANCE: 60-70%", (None, None)),
+        ("CHANCE: 170%", (None, None)),
+        ("The verdict is supported, with a 90% chance.", (None, None)),
+    ],
+    ids=["plain", "bold", "last-wins", "echo", "unclear", "over-100", "prose"],
+)
+def test_reads_verdict_and_chance(text: str, expected: tuple) -> None:
+    assert (checks.verdict(text), checks.chance(text)) == expected
+
+
+def shell(command: str) -> Event:
+    return Event("s", "tool_call", action="shell", command=command)
+
+
+CODE = "cat >> a.py <<'E'\ndef f():\n    pass\nE"
+TEST = "cat > tests/t.py <<'E'\nimport pytest\nE"
+
+
+@pytest.mark.parametrize(
+    ("events", "expected"),
+    [
+        ([shell(f"{TEST}\nuv run pytest\n{CODE}\nuv run pytest")], True),
+        ([shell(TEST), shell("uv run pytest"), shell(CODE)], True),
+        ([shell(CODE), shell(TEST), shell("uv run pytest")], False),
+        ([shell(TEST), shell(CODE)], False),
+        ([Event("s", "tool_call", action="edit", text="def f():")], False),
+        ([shell("uv run pytest")], None),
+    ],
+    ids=["one-command", "separate", "code-first", "never-run", "edit", "no-code"],
+)
+def test_tests_run_first(events: list[Event], expected: bool | None) -> None:
+    assert checks.tests_run_first(events, "def f(") is expected
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("uv run --with pytest-cov pytest --cov=src", True),
+        ("uv run coverage run -m pytest", True),
+        ("Rscript -e 'covr::package_coverage()'", True),
+        ("uv run pytest", False),
+        ("uv add --dev pytest-cov", False),
+    ],
+    ids=["pytest-cov", "coverage", "covr", "plain", "install"],
+)
+def test_measured_coverage(command: str, expected: bool) -> None:
+    assert checks.measured_coverage([command]) is expected

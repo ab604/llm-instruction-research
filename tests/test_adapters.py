@@ -65,3 +65,46 @@ def test_install_uses_user_level_folder(tmp_path: Path) -> None:
 def test_command_sets_limits() -> None:
     args = ClaudeCode().command("hi", model="m", effort="low", max_usd=1.5)
     assert {"--model=m", "--effort=low", "--max-budget-usd=1.5"} <= set(args)
+
+
+def test_session_flags() -> None:
+    def args(**extra) -> list[str]:
+        return ClaudeCode().command("hi", model="m", effort="low", max_usd=1, **extra)
+
+    assert "--no-session-persistence" in args()
+    assert "--session-id=abc" in args(session="abc")
+    assert "--resume=abc" in args(session="abc", resume=True)
+    assert "--no-session-persistence" not in args(session="abc")
+
+
+def test_every_model_is_reported(assistant) -> None:
+    lines = [assistant(), assistant(id="m2", model="model-b"), assistant(id="m3")]
+    assert ClaudeCode().parse(lines).models == ("model-a", "model-b")
+
+
+def test_streamed_subagent_rows_skipped(assistant, bash) -> None:
+    row = assistant(bash("ls"), parent_tool_use_id="t1", model="model-b")
+    trace = ClaudeCode().parse([row])
+    assert (trace.commands, trace.models) == ([], ())
+
+
+def test_context_is_what_the_first_message_saw(assistant) -> None:
+    def usage(n: int) -> dict:
+        return {"input_tokens": 1, "cache_read_input_tokens": n}
+
+    lines = [json.loads(assistant(id=i)) for i in ("m1", "m2")]
+    for line, n in zip(lines, (10, 99), strict=True):
+        line["message"]["usage"] = usage(n)
+    assert ClaudeCode().parse(map(json.dumps, lines)).context_tokens == 11
+
+
+def test_compaction_is_noticed() -> None:
+    row = {"type": "system", "subtype": "compact_boundary"}
+    assert ClaudeCode().parse([json.dumps(row)]).compacted
+    assert not ClaudeCode().parse([]).compacted
+
+
+def test_edit_text_is_kept(assistant) -> None:
+    edit = {"name": "Edit", "input": {"file_path": "a.py", "new_string": "def f():"}}
+    trace = ClaudeCode().parse([assistant({"type": "tool_use"} | edit)])
+    assert trace.events[0].text == "def f():"

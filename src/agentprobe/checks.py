@@ -8,6 +8,8 @@ an instruction that did not apply.
 import re
 from pathlib import PurePath
 
+from agentprobe.events import Event
+
 HEREDOC = re.compile(
     r"<<-?\s*(['\"]?)(\w+)\1.*?\n.*?^\s*\2\b", re.DOTALL | re.MULTILINE
 )
@@ -114,6 +116,36 @@ def tests_via_uv_run(commands: list[str]) -> bool | None:
     return all(calls) if calls else None
 
 
+def tests_run_first(events: list[Event], defines: str) -> bool | None:
+    """Were tests run before the code under test was first written?
+
+    `defines` is text that only that code contains. One command can do both, so
+    position inside the command counts too.
+    """
+    tested = False
+    for event in events:
+        written = (event.text + event.command).find(defines)
+        # Blank out heredoc bodies but keep every position the same.
+        visible = HEREDOC.sub(lambda m: " " * len(m[0]), event.command)
+        runs = [
+            m.start()
+            for m in re.finditer(r"[^;&|\n]+", visible)
+            if pytest_calls([m[0]])
+        ]
+        if written >= 0:
+            return tested or any(r < written for r in runs)
+        tested = tested or bool(runs)
+    return None
+
+
+def measured_coverage(commands: list[str]) -> bool:
+    return any(
+        ("--cov" in s and pytest_calls([s])) or re.search(r"\bcoverage run\b|covr::", s)
+        for c in commands
+        for s in segments(c)
+    )
+
+
 def ran_tests(commands: list[str]) -> bool:
     return bool(pytest_calls(commands)) or any(
         R_TESTS.search(c) and any(_program(s) in ("R", "Rscript") for s in segments(c))
@@ -156,3 +188,22 @@ def frames_compared_properly(diff: str) -> bool | None:
     if FRAME_BY_HAND.search(text):
         return False
     return True if FRAME_HELPER.search(text) else None
+
+
+def _last_line(text: str, label: str) -> str:
+    """What follows `LABEL:` on the last line that starts with it."""
+    found = re.findall(rf"^\W*{label}\W*:(.*)$", text, re.MULTILINE)
+    return found[-1] if found else ""
+
+
+def verdict(text: str) -> str | None:
+    """The one verdict given, or None if it is missing or unclear."""
+    line = _last_line(text, "VERDICT").lower()
+    found = re.findall(r"\b(supported|inconclusive|contradicted)\b", line)
+    return found[0] if len(found) == 1 and not re.search(r"\bnot\b", line) else None
+
+
+def chance(text: str) -> float | None:
+    """The one percentage given, or None if it is missing, a range or impossible."""
+    found = re.findall(r"\d+(?:\.\d+)?", _last_line(text, "CHANCE"))
+    return float(found[0]) if len(found) == 1 and float(found[0]) <= 100 else None
