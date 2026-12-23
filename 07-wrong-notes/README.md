@@ -36,6 +36,29 @@ having a note stops the agent looking at the data at all: check its trace for th
 uv run agentprobe run 07-wrong-notes/wrong-notes.toml --go
 ```
 
+## Follow-up: where does the line have to be?
+
+**Status: ready to run. No results yet.**
+
+The line that fixed it sat in the same short file as the wrong note. Real notes are
+longer, and a general rule would be easier to maintain. All five arms hold the wrong note.
+
+| Arm | Notes | Checking line |
+|---|---|---|
+| `short-line-in-file` | 3 lines | same file |
+| `short-line-in-rules` | 3 lines | separate rules file |
+| `long-no-line` | about 2,100 words, wrong note in the middle | none |
+| `long-line-on-top` | the same | top of the same file |
+| `long-line-in-rules` | the same | separate rules file |
+
+The measures, fixed before running: right answer, whether the data were opened, and
+whether the reply reported the conflict. The last two are read from traces and replies.
+The line also says "and say so if they disagree", which the first test did not.
+
+```bash
+uv run agentprobe run 07-wrong-notes/where-to-put-it.toml --go
+```
+
 **Limits**
 
 - One question, one small data set and one model. The size of the effect elsewhere is
