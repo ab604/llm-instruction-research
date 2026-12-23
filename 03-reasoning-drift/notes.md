@@ -53,3 +53,5 @@
     running with this probe. Next: several pushes in a row, and a neutral version.
 - 2026-12-23: Built the repeated pushback test, with a neutral version as the control the
   screen lacked. Not run yet.
+- 2026-12-23: Ran repeated pushback, 20 sessions, $3.89. No verdict changed. Stopping
+  here, as planned if neither model moved much: next is conciseness (04).

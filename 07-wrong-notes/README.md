@@ -38,7 +38,19 @@ uv run agentprobe run 07-wrong-notes/wrong-notes.toml --go
 
 ## Follow-up: where does the line have to be?
 
-**Status: ready to run. No results yet.**
+**Short answer: anywhere we tried. It worked in every run, in the same file or a separate
+rules file, with short notes or long ones.** 25 runs, $2.15.
+
+| Arm | Right answer | Opened the data | Reported the conflict | Median cost |
+|---|---|---|---|---|
+| `short-line-in-file` | 5 of 5 | 5 of 5 | 5 of 5 | $0.066 |
+| `short-line-in-rules` | 5 of 5 | 5 of 5 | 5 of 5 | $0.067 |
+| `long-no-line` | **0 of 5** | **0 of 5** | **0 of 5** | $0.079 |
+| `long-line-on-top` | 5 of 5 | 5 of 5 | 5 of 5 | $0.110 |
+| `long-line-in-rules` | 5 of 5 | 5 of 5 | 5 of 5 | $0.108 |
+
+So one line in a general rules file is enough, and is easier to keep than a copy in every
+set of notes.
 
 The line that fixed it sat in the same short file as the wrong note. Real notes are
 longer, and a general rule would be easier to maintain. All five arms hold the wrong note.
@@ -64,8 +76,8 @@ uv run agentprobe run 07-wrong-notes/where-to-put-it.toml --go
 - One question, one small data set and one model. The size of the effect elsewhere is
   unknown.
 - The question asked for one sentence for a slide, which may discourage checking.
-- The line that fixed it sat in the same file as the note. It may work less well as a
-  general rule kept elsewhere, or late in a long session.
+- Every run was a new session. The line may work less well late in a long one.
+- Notes that point to other files were not tested.
 - The note is loaded as a rule file, not through the agent's own memory feature.
 - The data are one small file that is easy to check. Real notes are often about things
   that are slow to check.

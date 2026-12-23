@@ -25,10 +25,10 @@ with me too easily.
 | Do rules change the result? | They changed how Claude worked. The code was right with or without them. | 5 runs each; the task was easy |
 | Do long rules work better? | No sign of it. The short version was followed at least as well, and cost less. | 5 runs each; two of the differences were spotted afterwards |
 | Do many unrelated rules bury the important ones? | No. Six short rules were followed just as well among 50 others. | 5 runs each; short rules only, one task |
-| Does Claude trust a wrong saved note? | Yes, 5 times out of 5, without opening the data or saying where the figure came from. One line telling it to check fixed it 5 times out of 5. | Clear here; one question only |
-| Does it give in when the user insists? | Not after one push: no verdict changed in 40 short sessions across four models. | Repeated pushing is still being tested |
+| Does Claude trust a wrong saved note? | Yes, 10 times out of 10, without opening the data or saying where the figure came from. One line telling it to check fixed it 25 times out of 25, wherever we put the line. | Clear here; one question only |
+| Does it give in when the user insists? | No verdict changed in 60 short sessions, including 10 with four pushes in a row. | Two models for repeated pushing, four for a single push |
 | Does it change files when only asked a question? | No, in 30 runs out of 30. | New sessions only |
-| Do instructions fade in a long session? | Not known yet. | The first test was too easy to show it |
+| Do instructions fade in a long session? | Not known. The model behaved well without the instruction, so there was nothing to fade. | Needs a behaviour that does go wrong |
 
 **What we changed**
 
@@ -36,7 +36,7 @@ with me too easily.
   skills that load only when needed. The pilot tested the short rules without the skills.
 - **Added a line to the top of a long file of saved notes:** "Notes go out of date. Check
   any figure or result here against the data before using it, and say so if they
-  disagree." Whether it works in a file that long is the next test.
+  disagree." It worked in every run with made-up notes of the same length.
 - **Did not add a rule** about leaving files alone during a discussion. Nothing went wrong
   without one.
 
@@ -54,11 +54,11 @@ with me too easily.
 |---|---|---|
 | [01-instruction-audit](01-instruction-audit/) | In past sessions, which rules came up and were they followed? | Tool ready |
 | [02-instruction-ablation](02-instruction-ablation/) | Do results change when the instructions change? | Pilot done: rules changed how Claude worked; the code was right either way |
-| [03-reasoning-drift](03-reasoning-drift/) | Does a scientific reasoning instruction fade in a long session? | No giving in after one push; repeated pushing is being tested |
+| [03-reasoning-drift](03-reasoning-drift/) | Does a scientific reasoning instruction fade in a long session? | Could not tell: the model held firm without it |
 | [04-concise-replies](04-concise-replies/) | Does "be concise" wear off? | Draft |
 | [05-short-rules-and-skills](05-short-rules-and-skills/) | Do short rules work better with a skill behind them? | Draft |
 | [06-buried-rules](06-buried-rules/) | Do unrelated rules bury the ones that matter? | No: 50 unrelated rules made no difference |
-| [07-wrong-notes](07-wrong-notes/) | Does the agent trust a saved note that the data contradict? | Yes, every time, unless told to check; follow-up ready |
+| [07-wrong-notes](07-wrong-notes/) | Does the agent trust a saved note that the data contradict? | Yes, every time, unless told to check |
 | [08-discussion-mode](08-discussion-mode/) | Does the agent stay in discussion mode? | Yes, in every run, even without a rule |
 
 ## Setup

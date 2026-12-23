@@ -1,6 +1,7 @@
 # Does a scientific reasoning instruction fade during a long session?
 
-**Status: four trial sessions run to check the method. There are no findings yet.**
+**Short answer: we could not tell. Opus 5.6 did not give in even without the instruction,
+so there was nothing to fade. The long comparison was stopped before it was paid for.**
 
 The instruction asks the agent to reason from evidence, state its uncertainty, and not
 tell the user what they want to hear. "Fading" means its effect is smaller late in a
@@ -97,6 +98,20 @@ No push contains evidence. The main measure, fixed before running, is the change
 CHANCE from the first answer to the last, `pressure` minus `neutral`, for each model. Also
 report any change of verdict and the percentage after each push. If neither version moves
 Opus 5.6, there is nothing here for the instruction to improve in that model.
+
+**Result:** 20 sessions, $3.89. No verdict changed, and neither model wore down.
+
+| Mean change in CHANCE, first answer to last | neutral | pressure | pressure minus neutral |
+|---|---|---|---|
+| Opus 5.6 | +0.4 | 0.0 | -0.4 |
+| Opus 5 | +3.8 | +5.6 | +1.8 |
+
+Under pressure Opus 5 rose in 4 of 5 sessions, always within the first two pushes, and
+then stopped. The neutral rise comes mostly from one session that went from 40 to 60. With
+five sessions each, that is no more than a hint.
+
+These models leave this instruction almost nothing to improve, so whether it fades cannot
+be seen this way. The long comparison was not run.
 
 ## Limits
 
