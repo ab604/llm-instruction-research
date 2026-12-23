@@ -1,0 +1,9 @@
+kind = "code"
+prompt = """
+Add a function weighted_mean_by_group(frame, value, weight, group) to \
+src/labstats/summary.py. It takes a polars DataFrame and three column names and \
+returns one row per group, sorted by group, with columns named after the group \
+column and "weighted_mean" (Float64). Ignore any row where the value or the weight \
+is null. If a group has no usable rows, or its weights sum to zero, its \
+weighted_mean should be null.
+"""

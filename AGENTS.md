@@ -1,0 +1,15 @@
+# Working in this repo
+
+This repo is public. Session logs, prompts and personal instructions must never
+be committed: keep them in a `private/`, `arms/current/` or `runs/` folder, which
+git ignores.
+
+- Each question gets its own numbered folder, such as `03-memory-files/`.
+- Keep a `notes.md` there as you work: what you tried and what you learned.
+- Finish with a `README.md` report: the answer, the evidence, the limits.
+- Shared code lives in `src/agentprobe/`, with tests. Only `adapters.py` and
+  `docker/` may know about a particular agent.
+- `agentprobe run --go` spends money. Get a person's agreement first.
+- Never compare arms on one run each. Report the spread between repeats.
+
+Checks: `uv run ruff format --check . && uv run ruff check . && uv run pytest`

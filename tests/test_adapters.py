@@ -1,0 +1,61 @@
+import json
+from pathlib import Path
+
+import pytest
+
+from agentprobe.adapters import ClaudeCode
+
+
+def test_parse_normalises_tools(assistant, bash) -> None:
+    edit = {"type": "tool_use", "name": "Write", "input": {"file_path": "a.py"}}
+    trace = ClaudeCode().parse([assistant(bash("ls")), assistant(edit)])
+    assert trace.commands == ["ls"]
+    assert trace.edited_paths == ["a.py"]
+
+
+def test_usage_counted_once_per_message(assistant, bash) -> None:
+    lines = [assistant(bash("a")), assistant(bash("b")), assistant(id="m2", out=7)]
+    assert ClaudeCode().parse(lines).tokens["output_tokens"] == 12
+
+
+def test_repeated_and_sidechain_rows_skipped(assistant, bash) -> None:
+    row = assistant(bash("ls"), uuid="u1")
+    side = assistant(bash("rm"), isSidechain=True)
+    assert ClaudeCode().parse([row, row, side]).commands == ["ls"]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [{"origin": None}, {"isMeta": True}, {"isCompactSummary": True}],
+    ids=["tool-result", "meta", "summary"],
+)
+def test_text_nobody_typed_is_not_a_prompt(user, extra) -> None:
+    assert ClaudeCode().parse([user("hello", **extra)]).events == []
+
+
+def test_prompt_blocks_joined(user) -> None:
+    blocks = [{"type": "text", "text": "a"}, {"type": "image"}]
+    assert ClaudeCode().parse([user(blocks)]).events[0].text == "a"
+
+
+def test_synthetic_model_ignored(assistant) -> None:
+    lines = [assistant(), assistant(model="<synthetic>")]
+    assert ClaudeCode().parse(lines).model == "model-a"
+
+
+def test_result_row() -> None:
+    row = {"type": "result", "result": "hi", "num_turns": 2, "total_cost_usd": 0.1}
+    trace = ClaudeCode().parse(["", json.dumps(row)])
+    assert (trace.answer, trace.turns, trace.cost_usd) == ("hi", 2, 0.1)
+
+
+def test_install_uses_user_level_folder(tmp_path: Path) -> None:
+    (tmp_path / "arm/rules").mkdir(parents=True)
+    (tmp_path / "arm/rules/a.md").write_text("x")
+    ClaudeCode().install(tmp_path / "arm", tmp_path / "home")
+    assert (tmp_path / "home/.claude/rules/a.md").read_text() == "x"
+
+
+def test_command_sets_limits() -> None:
+    args = ClaudeCode().command("hi", model="m", effort="low", max_usd=1.5)
+    assert {"--model=m", "--effort=low", "--max-budget-usd=1.5"} <= set(args)

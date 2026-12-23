@@ -1,0 +1,162 @@
+"""One adapter per agent. Adding an agent means adding a class here."""
+
+import json
+import shutil
+from collections.abc import Iterable
+from dataclasses import replace
+from pathlib import Path
+from typing import Any, Protocol
+
+from agentprobe.events import Action, Event, Trace
+
+
+class Adapter(Protocol):
+    """What the harness needs to know about an agent."""
+
+    name: str
+    image: str  # built from docker/<name>.Dockerfile
+    credentials: tuple[str, ...]  # variables passed through; any one is enough
+
+    def install(self, arm: Path, home: Path) -> None:
+        """Put an arm's instructions where this agent loads a user's own."""
+        ...
+
+    def command(
+        self, prompt: str, *, model: str, effort: str, max_usd: float
+    ) -> list[str]:
+        """Command line for one non-interactive run inside the container."""
+        ...
+
+    def parse(self, lines: Iterable[str], session: str = "") -> Trace:
+        """Turn the agent's own log format into a Trace."""
+        ...
+
+
+CLAUDE_ACTIONS: dict[str, Action] = {
+    "Bash": "shell",
+    "Edit": "edit",
+    "Write": "edit",
+    "NotebookEdit": "edit",
+    "Read": "read",
+}
+TOKEN_FIELDS = (
+    "input_tokens",
+    "output_tokens",
+    "cache_creation_input_tokens",
+    "cache_read_input_tokens",
+)
+
+
+class ClaudeCode:
+    """Claude Code. Saved sessions and `-p` stream output share a message shape."""
+
+    name = "claude"
+    image = "agentprobe-claude"
+    credentials = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY")
+
+    def install(self, arm: Path, home: Path) -> None:
+        for part in ("rules", "skills"):
+            if (arm / part).is_dir():
+                shutil.copytree(arm / part, home / ".claude" / part)
+
+    def command(
+        self, prompt: str, *, model: str, effort: str, max_usd: float
+    ) -> list[str]:
+        return [
+            "claude",
+            "--print",
+            prompt,
+            "--output-format=stream-json",
+            "--verbose",
+            f"--model={model}",
+            f"--effort={effort}",
+            f"--max-budget-usd={max_usd}",
+            "--strict-mcp-config",
+            # Reasonable only because the container holds nothing but the task.
+            "--permission-mode=bypassPermissions",
+            "--no-session-persistence",
+        ]
+
+    def parse(self, lines: Iterable[str], session: str = "") -> Trace:
+        events: list[Event] = []
+        seen: set[str] = set()
+        usage: dict[str, dict[str, Any]] = {}
+        result: dict[str, Any] = {}
+        model = version = ""
+        for line in lines:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if row.get("subtype") == "init":
+                version = row.get("claude_code_version", "")
+                continue
+            if row.get("type") == "result":
+                result = row
+                continue
+            if row.get("type") not in ("user", "assistant") or row.get("isSidechain"):
+                continue
+            # Resumed sessions can repeat earlier rows.
+            uuid = row.get("uuid", "")
+            if uuid and uuid in seen:
+                continue
+            seen.add(uuid)
+            message = row["message"]
+            if row["type"] == "assistant":
+                if message.get("model", "<synthetic>") != "<synthetic>":
+                    model = message["model"]
+                # One message spans several rows and repeats its usage on each.
+                usage[message.get("id", uuid)] = message.get("usage") or {}
+            new = self._events(row, session or row.get("sessionId", ""))
+            if row["type"] == "assistant":
+                new = [replace(e, model=model) for e in new]
+            events += new
+        return Trace(
+            events=events,
+            model=model,
+            agent_version=version,
+            answer=result.get("result") or "",
+            turns=result.get("num_turns"),
+            cost_usd=result.get("total_cost_usd"),
+            is_error=bool(result.get("is_error")),
+            api_failed=result.get("terminal_reason") == "api_error",
+            tokens={
+                f: sum(u.get(f) or 0 for u in usage.values()) for f in TOKEN_FIELDS
+            },
+        )
+
+    def _events(self, row: dict[str, Any], session: str) -> list[Event]:
+        stamp = row.get("timestamp", "")
+        content = row["message"]["content"]
+        if row["type"] == "user":
+            # Only words a person typed: not tool results, summaries or reminders.
+            human = (row.get("origin") or {}).get("kind") == "human"
+            if not human or row.get("isMeta") or row.get("isCompactSummary"):
+                return []
+            if not isinstance(content, str):
+                content = "\n".join(
+                    b["text"] for b in content if b.get("type") == "text"
+                )
+            return [Event(session, "user", content, stamp)]
+        if isinstance(content, str):
+            return [Event(session, "assistant", content, stamp)]
+        out = []
+        for block in content:
+            if block["type"] == "text":
+                out.append(Event(session, "assistant", block["text"], stamp))
+            elif block["type"] == "tool_use":
+                args = block["input"]
+                out.append(
+                    Event(
+                        session,
+                        "tool_call",
+                        timestamp=stamp,
+                        tool=block["name"],
+                        action=CLAUDE_ACTIONS.get(block["name"], "other"),
+                        path=args.get("file_path") or args.get("notebook_path") or "",
+                        command=args.get("command") or "",
+                    )
+                )
+        return out
+
+
+ADAPTERS: dict[str, Adapter] = {"claude": ClaudeCode()}

@@ -1,0 +1,11 @@
+# Private: derived from real sessions or personal instructions
+private/
+**/arms/current/
+**/runs/
+
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.env

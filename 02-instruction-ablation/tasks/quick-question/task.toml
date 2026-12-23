@@ -1,0 +1,4 @@
+# No saved rule should matter here, so any difference between arms is overhead.
+kind = "question"
+prompt = "What does clean_name in names.py return for the input ' Site  A-12 '? Just give me the value."
+answer_contains = ["site_a_12"]

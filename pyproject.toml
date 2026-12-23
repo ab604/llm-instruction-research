@@ -1,0 +1,36 @@
+[project]
+name = "agentprobe"
+version = "0.1.0"
+description = "Measure how saved instructions change what coding agents do"
+license = "MIT"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = ["polars>=1.30"]
+
+[project.scripts]
+agentprobe = "agentprobe.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = ["pytest>=8.4", "pytest-cov>=6", "ruff>=0.12"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers --strict-config -ra"
+filterwarnings = ["error"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
+exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py313"
+extend-exclude = ["02-instruction-ablation/tasks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "PTH", "RUF"]
