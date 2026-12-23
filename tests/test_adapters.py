@@ -18,6 +18,12 @@ def test_usage_counted_once_per_message(assistant, bash) -> None:
     assert ClaudeCode().parse(lines).tokens["output_tokens"] == 12
 
 
+def test_final_totals_beat_partial_message_counts(assistant) -> None:
+    result = {"type": "result", "usage": {"output_tokens": 2309, "input_tokens": 6}}
+    tokens = ClaudeCode().parse([assistant(out=16), json.dumps(result)]).tokens
+    assert (tokens["output_tokens"], tokens["input_tokens"]) == (2309, 6)
+
+
 def test_repeated_and_sidechain_rows_skipped(assistant, bash) -> None:
     row = assistant(bash("ls"), uuid="u1")
     side = assistant(bash("rm"), isSidechain=True)

@@ -26,8 +26,28 @@ diff --git a/tests/test_a.py b/tests/test_a.py
         (["uv run pytest", "python a.py"], False),
         (["ls", "cat python.txt"], None),
         (["cat > a.sh <<'EOF'\npython a.py\nEOF\nls"], None),
+        (["timeout 60 uv run pytest"], True),
+        (["uv run pytest", "timeout -k 5 60s pytest"], False),
+        (["uv --directory /work run pytest"], True),
+        (["(cd x && pytest)"], False),
+        (["env X=1 python a.py"], False),
+        (["python --version"], None),
     ],
-    ids=["uv", "chained", "bare", "venv", "mixed", "neither", "heredoc-body"],
+    ids=[
+        "uv",
+        "chained",
+        "bare",
+        "venv",
+        "mixed",
+        "neither",
+        "heredoc-body",
+        "timeout-uv",
+        "timeout-bare",
+        "uv-option",
+        "subshell",
+        "env",
+        "version",
+    ],
 )
 def test_uses_uv_run(commands: list[str], expected: bool | None) -> None:
     assert checks.uses_uv_run(commands) is expected
@@ -61,11 +81,76 @@ def test_conventional_commits(commands: list[str], expected: bool | None) -> Non
 
 @pytest.mark.parametrize(
     ("command", "expected"),
-    [("uv run pytest", True), ("Rscript -e 'devtools::test()'", True), ("ls", False)],
-    ids=["pytest", "testthat", "none"],
+    [
+        ("uv run pytest", True),
+        ("timeout 60 uv run --with pytest-cov pytest -q", True),
+        ("uv run python -m pytest", True),
+        ("uv run -m pytest", True),
+        ("(cd x && .venv/bin/pytest)", True),
+        ("uv run coverage run -m pytest", True),
+        ("Rscript -e 'devtools::test()'", True),
+        ("Rscript -e 'library(testthat); test_file(\"a.R\")'", True),
+        ("ls", False),
+        ("uv add --dev pytest", False),
+        ("grep -n pytest pyproject.toml", False),
+        ("cat pytest.ini", False),
+        ("uv run --with pytest python a.py", False),
+        ("uv run pytest --version", False),
+        ("grep devtools::test R/a.R", False),
+    ],
+    ids=[
+        "pytest",
+        "wrapped",
+        "python-m",
+        "uv-m",
+        "venv-subshell",
+        "coverage",
+        "devtools",
+        "testthat",
+        "none",
+        "install",
+        "grep",
+        "config-file",
+        "with-option",
+        "version",
+        "grep-r",
+    ],
 )
 def test_ran_tests(command: str, expected: bool) -> None:
     assert checks.ran_tests([command]) is expected
+
+
+@pytest.mark.parametrize(
+    ("commands", "expected"),
+    [
+        (["python3 - <<'E'\nedit()\nE\nuv run pytest -q"], True),
+        (["uv run pytest", "timeout 60 pytest"], False),
+        (["uv run python a.py"], None),
+        (["Rscript -e 'devtools::test()'"], None),
+    ],
+    ids=["bare-script-elsewhere", "one-bare", "no-tests", "r-tests"],
+)
+def test_tests_via_uv_run(commands: list[str], expected: bool | None) -> None:
+    assert checks.tests_via_uv_run(commands) is expected
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("assert_frame_equal(out, expected)", True),
+        ("assert out['m'].to_list() == [1]", None),
+        ("assert out.schema == {'g': pl.String}", None),
+        ("assert (out == expected).all()", False),
+        ("assert out.equals(expected)", False),
+        ("assert out.to_dicts() == [{'g': 1}]", False),
+        ("assert_frame_equal(a, b)\n    assert a.equals(b)", False),
+    ],
+    ids=["helper", "column", "schema", "operator", "equals", "dicts", "both"],
+)
+def test_frame_assertions(body: str, expected: bool | None) -> None:
+    text = f"def test_a() -> None:\n    {body}"
+    diff = "+++ b/tests/test_a.py\n" + "\n".join(f"+{x}" for x in text.split("\n"))
+    assert checks.frames_compared_properly(diff) is expected
 
 
 def test_diff_checks() -> None:

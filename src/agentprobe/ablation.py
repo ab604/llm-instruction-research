@@ -162,6 +162,7 @@ def score(
     out["tests_added"] = checks.tests_added(diff)
     out["ran_tests"] = checks.ran_tests(trace.commands)
     out["uses_uv_run"] = checks.uses_uv_run(trace.commands)
+    out["tests_via_uv_run"] = checks.tests_via_uv_run(trace.commands)
     out["tests_annotated"] = checks.test_functions_annotated(diff)
     out["parametrize_ids"] = checks.parametrize_has_ids(diff)
     out["frame_assertions"] = checks.frames_compared_properly(diff)

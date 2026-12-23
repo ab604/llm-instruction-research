@@ -1,6 +1,7 @@
 import json
 import shutil
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -143,7 +144,11 @@ def test_container_timeout_leaves_nothing_running(tmp_path: Path) -> None:
     with pytest.raises(subprocess.TimeoutExpired):
         ablation.container(IMAGE, ["sleep", "60"], tmp_path, timeout=2)
     args = ["docker", "ps", "-q", "--filter", f"volume={tmp_path}"]
-    assert subprocess.run(args, capture_output=True, text=True).stdout == ""
+    # Docker can take a moment to remove a container it has already killed.
+    deadline = time.monotonic() + 5
+    while left := subprocess.run(args, capture_output=True, text=True).stdout:
+        assert time.monotonic() < deadline, f"still running: {left}"
+        time.sleep(0.1)
 
 
 def test_docker_failure_is_not_a_failed_test(tmp_path: Path) -> None:
@@ -196,6 +201,7 @@ def test_code_task_scorecard(tmp_path: Path) -> None:
         "tests_added": False,
         "ran_tests": True,
         "uses_uv_run": True,
+        "tests_via_uv_run": True,
         "tests_annotated": None,
         "parametrize_ids": None,
         "frame_assertions": None,

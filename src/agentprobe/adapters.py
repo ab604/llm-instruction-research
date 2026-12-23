@@ -110,6 +110,9 @@ class ClaudeCode:
             if row["type"] == "assistant":
                 new = [replace(e, model=model) for e in new]
             events += new
+        # Streamed messages carry partial output counts; the final row is complete.
+        # Saved sessions have no final row, so add up their messages instead.
+        totals = [result["usage"]] if result.get("usage") else usage.values()
         return Trace(
             events=events,
             model=model,
@@ -119,9 +122,7 @@ class ClaudeCode:
             cost_usd=result.get("total_cost_usd"),
             is_error=bool(result.get("is_error")),
             api_failed=result.get("terminal_reason") == "api_error",
-            tokens={
-                f: sum(u.get(f) or 0 for u in usage.values()) for f in TOKEN_FIELDS
-            },
+            tokens={f: sum(u.get(f) or 0 for u in totals) for f in TOKEN_FIELDS},
         )
 
     def _events(self, row: dict[str, Any], session: str) -> list[Event]:
