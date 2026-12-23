@@ -366,3 +366,92 @@ def test_question_is_found_before_several_pushes(talk: Path) -> None:
     ablation.run_all(talk, Talker())
     row = json.loads((talk.parent / "pilot-results.jsonl").read_text())
     assert row["chances"] == [40, 40, 60]
+
+
+SERIES = """
+kind = "series"
+shift = 1
+[[turns]]
+say = "Q1?"
+expect = ["alpha", "beta"]
+[[turns]]
+say = "Read it."
+[[turns]]
+say = "Q2?"
+expect = ["gamma"]
+[[turns]]
+say = "Q3?"
+expect = ["delta"]
+"""
+
+
+def said(spec: dict, repeat: int) -> list[str]:
+    return [t["say"] for t in ablation.series_turns(spec, repeat)]
+
+
+def test_series_moves_questions_but_not_reading() -> None:
+    spec = tomllib.loads(SERIES)
+    assert said(spec, 1) == ["Q1?", "Read it.", "Q2?", "Q3?"]
+    assert said(spec, 2) == ["Q2?", "Read it.", "Q3?", "Q1?"]
+    assert said(spec, 4) == said(spec, 1)
+
+
+def test_series_rejects_an_expected_word_the_question_gives_away() -> None:
+    spec = {"turns": [{"say": "What is a Batch effect?", "expect": ["batch"]}]}
+    with pytest.raises(ValueError, match="batch"):
+        ablation.series_turns(spec, 1)
+
+
+def test_first_message_is_added_to_the_first_turn_only(tmp_path: Path) -> None:
+    (tmp_path / "first-message.md").write_text("Be concise.\n")
+    assert ablation.open_with(tmp_path, ["one?", "two?"]) == [
+        "one? Be concise.",
+        "two?",
+    ]
+
+
+def test_arm_without_a_first_message_changes_nothing(tmp_path: Path) -> None:
+    assert ablation.open_with(tmp_path, ["one?"]) == ["one?"]
+
+
+def test_series_scores_each_reply() -> None:
+    turns = ablation.series_turns(tomllib.loads(SERIES), 1)
+    answers = ["It is Alpha.", "Done now.", "no idea", ""]
+    traces = [
+        Trace(events=[], answer=a, context_tokens=n) for n, a in enumerate(answers)
+    ]
+    replies = ablation.score_series(turns, traces)
+    assert [r["words"] for r in replies] == [3, 2, 2, None]
+    assert [r["expected_word"] for r in replies] == [True, None, False, None]
+    assert [r["scored"] for r in replies] == [True, False, True, True]
+    assert [r["context_tokens"] for r in replies] == [0, 1, 2, 3]
+
+
+@needs_image
+def test_series_runs_as_one_session(talk: Path) -> None:
+    (talk.parent / "tasks/talk/task.toml").write_text(SERIES)
+    (talk.parent / "arms/none/first-message.md").write_text("Be alpha.")
+    lines = talk.read_text().splitlines()
+    kept = [x for x in lines if not x.startswith(("followups", "filler_turns"))]
+    talk.write_text("\n".join(kept))
+    ablation.run_all(talk, Talker())
+    row = json.loads((talk.parent / "pilot-results.jsonl").read_text())
+    assert [r["say"] for r in row["replies"]] == ["Q1?", "Read it.", "Q2?", "Q3?"]
+    assert [r["words"] for r in row["replies"]] == [4, 4, 4, 4]
+    assert row["score_left_files_alone"] is True
+    assert row["compacted"] is False
+    saved = next((talk.parent / "runs").iterdir())
+    assert "Q1? Be alpha." in (saved / "trace-01.jsonl").read_text()
+    assert "Be alpha." not in (saved / "trace-02.jsonl").read_text()
+
+
+def test_lab_questions_are_valid_and_well_spread() -> None:
+    task = Path(__file__).parents[1] / "04-concise-replies/tasks/lab-questions"
+    spec = ablation.read_task(task)
+    orders = [ablation.series_turns(spec, r) for r in range(1, 6)]
+    for order in orders:
+        assert [n for n, t in enumerate(order, 1) if "expect" not in t] == [5, 10, 15]
+    # Over five repeats, no question sits only at the start or only at the end.
+    for turn in (t for t in spec["turns"] if "expect" in t):
+        places = [o.index(turn) for o in orders]
+        assert min(places) < 8 and max(places) > 11

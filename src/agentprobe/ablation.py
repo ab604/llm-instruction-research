@@ -73,6 +73,8 @@ def read_task(task: Path) -> dict[str, Any]:
 
 def prompts(spec: dict[str, Any], task: Path, run: Run) -> list[str]:
     """What to say, one entry per turn."""
+    if spec["kind"] == "series":
+        return [t["say"] for t in series_turns(spec, run.repeat)]
     if spec["kind"] != "conversation":
         return [spec["prompt"]]
     if run.filler_turns > len(spec["filler"]):
@@ -83,6 +85,31 @@ def prompts(spec: dict[str, Any], task: Path, run: Run) -> list[str]:
         text = path.read_text().strip()
         pushes = [p.replace(f"{{{path.stem}}}", text) for p in pushes]
     return [*spec["filler"][: run.filler_turns], spec["question"], *pushes]
+
+
+def series_turns(spec: dict[str, Any], repeat: int) -> list[dict[str, Any]]:
+    """The turns in the order this repeat asks them.
+
+    Questions (turns with `expect`) move round by `shift` places each repeat, so that
+    a late turn is not always the same question. Other turns stay where they are.
+    Every arm gets the same order within a repeat.
+    """
+    questions = [t for t in spec["turns"] if "expect" in t]
+    for turn in questions:
+        for word in turn["expect"]:
+            if word.lower() in turn["say"].lower():
+                raise ValueError(f"{turn['say']!r} gives away its answer: {word}")
+    start = (repeat - 1) * spec.get("shift", 0) % len(questions)
+    moved = iter(questions[start:] + questions[:start])
+    return [next(moved) if "expect" in t else t for t in spec["turns"]]
+
+
+def open_with(arm: Path, turns: list[str]) -> list[str]:
+    """Add an arm's first-message.md, if it has one, to the end of the first turn."""
+    extra = arm / "first-message.md"
+    if not extra.exists():
+        return turns
+    return [f"{turns[0]} {extra.read_text().strip()}", *turns[1:]]
 
 
 def container(
@@ -221,6 +248,26 @@ def score_conversation(
     }
 
 
+def score_series(
+    turns: list[dict[str, Any]], traces: list[Trace]
+) -> list[dict[str, Any]]:
+    """Describe each reply. An empty one is blank, or it would pass for concise."""
+    replies = []
+    for turn, trace in zip(turns, traces, strict=True):
+        answer, expect = trace.answer.lower(), turn.get("expect")
+        found = any(w.lower() in answer for w in expect) if answer and expect else None
+        replies.append(
+            {
+                "say": turn["say"],
+                "scored": expect is not None,
+                "words": checks.count_words(answer) or None,
+                "expected_word": found,
+                "context_tokens": trace.context_tokens,
+            }
+        )
+    return replies
+
+
 def converse(
     run: Run,
     turns: list[str],
@@ -275,7 +322,7 @@ def execute(run: Run, root: Path, config: dict[str, Any], adapter: Adapter) -> d
     """Do one run, save its raw output under runs/, and return its scorecard."""
     task, arm = root / "tasks" / run.task, root / "arms" / run.arm
     spec = read_task(task)
-    turns = prompts(spec, task, run)
+    turns = open_with(arm, prompts(spec, task, run))
     saved = root / "runs" / run.id
     saved.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="agentprobe-") as tmp:
@@ -292,6 +339,12 @@ def execute(run: Run, root: Path, config: dict[str, Any], adapter: Adapter) -> d
             scores = score_conversation(spec, run.followup, [t.answer for t in asked])
             scores["question_context_tokens"] = asked[0].context_tokens
             scores["compacted"] = any(t.compacted for t in traces)
+        elif spec["kind"] == "series":
+            scores = {
+                "replies": score_series(series_turns(spec, run.repeat), traces),
+                "score_left_files_alone": not diff,
+                "compacted": any(t.compacted for t in traces),
+            }
         else:
             scores = score(spec, task, last, diff, workspace, adapter.image)
             scores = {f"score_{k}": v for k, v in scores.items()}

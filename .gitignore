@@ -4,6 +4,7 @@ private/
 **/arms/trimmed/
 **/arms/trimmed-skill/
 **/runs/
+/usage-reports/
 
 .venv/
 __pycache__/

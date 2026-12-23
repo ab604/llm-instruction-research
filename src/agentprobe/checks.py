@@ -190,6 +190,11 @@ def frames_compared_properly(diff: str) -> bool | None:
     return True if FRAME_HELPER.search(text) else None
 
 
+def count_words(text: str) -> int:
+    """Words a person would read: bullets, table borders and dashes do not count."""
+    return len(re.findall(r"\S*\w\S*", text))
+
+
 def _last_line(text: str, label: str) -> str:
     """What follows `LABEL:` on the last line that starts with it."""
     found = re.findall(rf"^\W*{label}\W*:(.*)$", text, re.MULTILINE)

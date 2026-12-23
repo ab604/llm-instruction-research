@@ -222,3 +222,18 @@ def test_tests_run_first(events: list[Event], expected: bool | None) -> None:
 )
 def test_measured_coverage(command: str, expected: bool) -> None:
     assert checks.measured_coverage([command]) is expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("One two, three.", 3),
+        ("- a\n- b", 2),
+        ("| a | b |\n|---|---|\n| 1 | 2 |", 4),
+        ("## **Bold** \u2014 it's 5%", 3),
+        ("", 0),
+    ],
+    ids=["prose", "bullets", "table", "marks", "empty"],
+)
+def test_count_words_ignores_markup(text: str, expected: int) -> None:
+    assert checks.count_words(text) == expected

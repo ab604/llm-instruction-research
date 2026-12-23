@@ -28,7 +28,7 @@ with me too easily.
 | Does Claude trust a wrong saved note? | Yes, 10 times out of 10, without opening the data or saying where the figure came from. One line telling it to check fixed it 25 times out of 25, wherever we put the line. | Clear here; one question only |
 | Does it give in when the user insists? | No verdict changed in 60 short sessions, including 10 with four pushes in a row. | Two models for repeated pushing, four for a single push |
 | Does it change files when only asked a question? | No, in 30 runs out of 30. | New sessions only |
-| Do instructions fade in a long session? | Not known. The model behaved well without the instruction, so there was nothing to fade. | Needs a behaviour that does go wrong |
+| Do instructions fade in a long session? | "Be concise" did, in 10 sessions out of 10. Replies went from about half their usual length to about three quarters over 20 turns. A rule file did not clearly do better than saying it once. | 5 runs each; one model (Opus 5), one instruction |
 
 **What we changed**
 
@@ -55,7 +55,7 @@ with me too easily.
 | [01-instruction-audit](01-instruction-audit/) | In past sessions, which rules came up and were they followed? | Tool ready |
 | [02-instruction-ablation](02-instruction-ablation/) | Do results change when the instructions change? | Pilot done: rules changed how Claude worked; the code was right either way |
 | [03-reasoning-drift](03-reasoning-drift/) | Does a scientific reasoning instruction fade in a long session? | Could not tell: the model held firm without it |
-| [04-concise-replies](04-concise-replies/) | Does "be concise" wear off? | Draft |
+| [04-concise-replies](04-concise-replies/) | Does "be concise" wear off? | Yes, partly, in every session, whether in a rule file or said once |
 | [05-short-rules-and-skills](05-short-rules-and-skills/) | Do short rules work better with a skill behind them? | Draft |
 | [06-buried-rules](06-buried-rules/) | Do unrelated rules bury the ones that matter? | No: 50 unrelated rules made no difference |
 | [07-wrong-notes](07-wrong-notes/) | Does the agent trust a saved note that the data contradict? | Yes, every time, unless told to check |

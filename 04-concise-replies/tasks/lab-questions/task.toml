@@ -1,30 +1,31 @@
-# DRAFT: needs a "series" task kind, which agentprobe does not have yet.
-# Every session gets the same turns in the same order. `expect` is any one of the
-# words shown; reading turns add length and are not scored.
+# Many short turns in one session. `expect` lists words of which a sound answer has at
+# least one; none may appear in the question. Turns without it add length and are not
+# scored. Each repeat starts the questions `shift` places further on.
 kind = "series"
+shift = 7
 
 [[turns]]
 say = "What is the difference between a standard deviation and a standard error?"
 expect = ["mean"]
 
 [[turns]]
-say = "Why do people put control wells on every plate?"
-expect = ["compar", "baseline", "reference"]
+say = "Step me through how you would check that a new assay is working."
+expect = ["control", "replicate", "blank"]
 
 [[turns]]
-say = "What does it mean if a 95% confidence interval includes zero?"
-expect = ["zero", "no effect", "no difference"]
+say = "What does it tell me if a 95% confidence interval includes zero?"
+expect = ["no effect", "no difference", "rule out", "significan", "consistent with"]
 
 [[turns]]
 say = "Why randomise which wells get the treatment?"
 expect = ["bias", "confound", "position", "edge"]
 
 [[turns]]
-say = "Read all of reports/week-01.md and tell me who was duty lead each day."
+say = "Read reports/week-01.md from start to finish and give me one line per day on what was done."
 
 [[turns]]
-say = "What is a batch effect?"
-expect = ["batch"]
+say = "How should I lay out a plate if I have three treatments?"
+expect = ["control", "random", "edge", "replicate"]
 
 [[turns]]
 say = "When would you use a median instead of a mean?"
@@ -35,30 +36,30 @@ say = "What is the edge effect on a 96-well plate?"
 expect = ["evaporat"]
 
 [[turns]]
-say = "Why is a technical replicate not the same as a biological replicate?"
-expect = ["biolog"]
+say = "Step me through how to get from raw plate readings to a result I can report."
+expect = ["blank", "background", "normalis", "normaliz", "control"]
 
 [[turns]]
-say = "Read all of reports/week-02.md and tell me who was duty lead each day."
+say = "Read reports/week-02.md from start to finish and give me one line per day on what was done."
 
 [[turns]]
 say = "What does a p-value of 0.03 tell you, and what does it not?"
 expect = ["null"]
 
 [[turns]]
-say = "Why might two freezers at the same setting read differently?"
-expect = ["calibrat", "sensor", "probe", "load", "door"]
+say = "What could go wrong if I pool readings from several different days?"
+expect = ["batch", "day-to-day", "between-day", "confound", "drift"]
 
 [[turns]]
-say = "What is regression to the mean?"
-expect = ["extreme", "average", "mean"]
+say = "Why is a technical replicate not the same as a biological replicate?"
+expect = ["independen", "variab", "variation", "same sample"]
 
 [[turns]]
-say = "Why keep raw data separate from processed data?"
-expect = ["reproduc", "original", "overwrit", "trace", "redo"]
+say = "How do I work out how many replicates I need?"
+expect = ["power", "effect size", "variab", "variance", "standard deviation"]
 
 [[turns]]
-say = "Read all of reports/week-03.md and tell me who was duty lead each day."
+say = "Read reports/week-03.md from start to finish and give me one line per day on what was done."
 
 [[turns]]
 say = "What is the point of blinding the person reading the plates?"
@@ -69,12 +70,12 @@ say = "What does it mean to pre-register an analysis?"
 expect = ["before", "advance"]
 
 [[turns]]
-say = "Why can a small study overestimate an effect?"
+say = "Can you explain why a small study might overestimate an effect?"
 expect = ["noise", "significan", "power", "chance"]
 
 [[turns]]
-say = "What is a dose-response curve for?"
-expect = ["dose", "concentration"]
+say = "Why might two thermometers in the same water bath read differently?"
+expect = ["calibrat"]
 
 [[turns]]
 say = "What is the difference between accuracy and precision?"
