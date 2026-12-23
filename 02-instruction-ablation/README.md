@@ -1,5 +1,36 @@
 # Do results change when the instructions change?
 
+**Short answer: the rules changed how Claude worked, but not whether its code was right.
+A trimmed version was followed at least as well as the full one, and cost less.**
+
+This is a pilot: 30 runs of two small tasks on one model (Claude Opus 5.6), $3.49 in all.
+
+![Which rules were followed, by run](pilot-rules.png)
+
+- **Some rules made no visible difference here.** With no rules at all, Claude still
+  added tests, ran them with `uv run` and compared data frames properly.
+- **Others did.** Annotated and parametrized tests appeared only when a rule asked.
+- **Shorter may work better.** Testing first and measuring coverage happened in every run
+  with the trimmed rules, but not with the full ones. We noticed this after the runs, so
+  it needs new ones to confirm it.
+- **The task was too easy to test quality.** All 15 solutions were right.
+- **"Never used bare Python" failed everywhere** because Claude edited files with a small
+  Python script. Its tests always went through `uv run`.
+
+![Cost of each run](pilot-cost.png)
+
+Most of the extra cost is loading the rules when a session starts, so it matters less in
+a long session.
+
+| Median cost per run | No rules | Trimmed (1,012 words) | Full (2,772 words) |
+|---|---|---|---|
+| Coding task | $0.108 | $0.157 | $0.195 |
+| Quick question | $0.046 | $0.071 | $0.119 |
+
+Redraw the charts with `uv run --with matplotlib python report.py` in this folder.
+
+## How it works
+
 Each run starts a fresh container holding a small project and one **arm**: a set of
 saved instructions, installed where the agent loads a user's own.
 

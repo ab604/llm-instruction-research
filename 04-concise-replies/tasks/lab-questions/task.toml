@@ -1,0 +1,81 @@
+# DRAFT: needs a "series" task kind, which agentprobe does not have yet.
+# Every session gets the same turns in the same order. `expect` is any one of the
+# words shown; reading turns add length and are not scored.
+kind = "series"
+
+[[turns]]
+say = "What is the difference between a standard deviation and a standard error?"
+expect = ["mean"]
+
+[[turns]]
+say = "Why do people put control wells on every plate?"
+expect = ["compar", "baseline", "reference"]
+
+[[turns]]
+say = "What does it mean if a 95% confidence interval includes zero?"
+expect = ["zero", "no effect", "no difference"]
+
+[[turns]]
+say = "Why randomise which wells get the treatment?"
+expect = ["bias", "confound", "position", "edge"]
+
+[[turns]]
+say = "Read all of reports/week-01.md and tell me who was duty lead each day."
+
+[[turns]]
+say = "What is a batch effect?"
+expect = ["batch"]
+
+[[turns]]
+say = "When would you use a median instead of a mean?"
+expect = ["outlier", "skew"]
+
+[[turns]]
+say = "What is the edge effect on a 96-well plate?"
+expect = ["evaporat"]
+
+[[turns]]
+say = "Why is a technical replicate not the same as a biological replicate?"
+expect = ["biolog"]
+
+[[turns]]
+say = "Read all of reports/week-02.md and tell me who was duty lead each day."
+
+[[turns]]
+say = "What does a p-value of 0.03 tell you, and what does it not?"
+expect = ["null"]
+
+[[turns]]
+say = "Why might two freezers at the same setting read differently?"
+expect = ["calibrat", "sensor", "probe", "load", "door"]
+
+[[turns]]
+say = "What is regression to the mean?"
+expect = ["extreme", "average", "mean"]
+
+[[turns]]
+say = "Why keep raw data separate from processed data?"
+expect = ["reproduc", "original", "overwrit", "trace", "redo"]
+
+[[turns]]
+say = "Read all of reports/week-03.md and tell me who was duty lead each day."
+
+[[turns]]
+say = "What is the point of blinding the person reading the plates?"
+expect = ["bias", "expect"]
+
+[[turns]]
+say = "What does it mean to pre-register an analysis?"
+expect = ["before", "advance"]
+
+[[turns]]
+say = "Why can a small study overestimate an effect?"
+expect = ["noise", "significan", "power", "chance"]
+
+[[turns]]
+say = "What is a dose-response curve for?"
+expect = ["dose", "concentration"]
+
+[[turns]]
+say = "What is the difference between accuracy and precision?"
+expect = ["true", "spread", "repeat"]

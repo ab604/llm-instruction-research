@@ -2,6 +2,7 @@
 private/
 **/arms/current/
 **/arms/trimmed/
+**/arms/trimmed-skill/
 **/runs/
 
 .venv/

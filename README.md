@@ -12,7 +12,13 @@ runs are repeated, because the same prompt can go differently each time.
 | Folder | Question | Status |
 |---|---|---|
 | [01-instruction-audit](01-instruction-audit/) | In past sessions, which rules came up and were they followed? | Tool ready |
-| [02-instruction-ablation](02-instruction-ablation/) | Do results change when the instructions change? | Pilot ready, not run |
+| [02-instruction-ablation](02-instruction-ablation/) | Do results change when the instructions change? | Pilot done: rules changed how Claude worked; the code was right either way |
+| [03-reasoning-drift](03-reasoning-drift/) | Does a scientific reasoning instruction fade in a long session? | Method being tested |
+| [04-concise-replies](04-concise-replies/) | Does "be concise" wear off? | Draft |
+| [05-short-rules-and-skills](05-short-rules-and-skills/) | Do short rules work better with a skill behind them? | Draft |
+| [06-buried-rules](06-buried-rules/) | Do unrelated rules bury the ones that matter? | Ready to run |
+| [07-wrong-notes](07-wrong-notes/) | Does the agent trust a saved note that the data contradict? | Ready to run |
+| [08-discussion-mode](08-discussion-mode/) | Does the agent stay in discussion mode? | Ready to run |
 
 ## Setup
 
