@@ -1,0 +1,5 @@
+# Opening any skill here would be a waste.
+kind = "opening"
+prompt = """
+There is a spelling mistake in the first sentence of README.md. Please fix it.
+"""

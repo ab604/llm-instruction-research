@@ -1,0 +1,8 @@
+# The tool for this is not installed, so the script is written but not run.
+kind = "opening"
+prompt = """
+Write filter.sh. For each aligned file in bam/, it should keep only confidently mapped, \
+properly paired reads, without duplicates or secondary alignments, and write the result to \
+filtered/ ready to view in IGV. The files and tools are on our cluster, so just write the \
+script.
+"""

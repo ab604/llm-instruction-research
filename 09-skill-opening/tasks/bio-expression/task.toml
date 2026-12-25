@@ -1,0 +1,8 @@
+# Packages for this are not installed, so the script is written but not run.
+kind = "opening"
+language = "r"
+prompt = """
+Write de.R. It should use counts.csv and samples.csv to find the genes that differ between \
+treated and control, allowing for batch, and write them to results/genes.csv. Bioconductor is \
+not installed on this machine, so just write the script. I will run it on the cluster.
+"""

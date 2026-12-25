@@ -238,6 +238,10 @@ def score(
     image: str,
 ) -> dict[str, bool | None]:
     out: dict[str, bool | None] = {}
+    if (
+        spec["kind"] == "opening"
+    ):  # only the skills opened matter, and every run has them
+        return out
     if spec["kind"] == "question":
         answer = trace.answer.lower()
         out["correct"] = all(s.lower() in answer for s in spec["answer_contains"])

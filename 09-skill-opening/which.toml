@@ -1,0 +1,15 @@
+# With all 27 skills installed, is the right one opened? 10 tasks x 1 arm x 3 repeats = 30 runs.
+agent = "claude"
+model = "claude-opus-5-6"
+effort = "medium"
+tasks = [
+  "diagnostics-r", "r-slow", "r-bayes",
+  "python-tests", "python-ml", "python-table",
+  "bio-convert", "bio-filter", "bio-expression",
+  "no-skill-needed",
+]
+arms = ["everything"]
+repeats = 3
+seed = 20270109
+max_usd_per_run = 1.0
+timeout_seconds = 1200

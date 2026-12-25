@@ -1,0 +1,25 @@
+##gff-version 3
+chr1	demo	gene	1000	2708	.	-	.	ID=gene1;Name=ABC1
+chr1	demo	mRNA	1000	2708	.	-	.	ID=tx1;Parent=gene1
+chr1	demo	exon	1000	1300	.	-	.	Parent=tx1
+chr1	demo	gene	5115	6485	.	+	.	ID=gene2;Name=ABC2
+chr1	demo	mRNA	5115	6485	.	+	.	ID=tx2;Parent=gene2
+chr1	demo	exon	5115	5415	.	+	.	Parent=tx2
+chr1	demo	gene	8050	11353	.	-	.	ID=gene3;Name=ABC3
+chr1	demo	mRNA	8050	11353	.	-	.	ID=tx3;Parent=gene3
+chr1	demo	exon	8050	8350	.	-	.	Parent=tx3
+chr1	demo	gene	16000	17401	.	+	.	ID=gene4;Name=ABC4
+chr1	demo	mRNA	16000	17401	.	+	.	ID=tx4;Parent=gene4
+chr1	demo	exon	16000	16300	.	+	.	Parent=tx4
+chr1	demo	gene	20084	22861	.	-	.	ID=gene5;Name=ABC5
+chr1	demo	mRNA	20084	22861	.	-	.	ID=tx5;Parent=gene5
+chr1	demo	exon	20084	20384	.	-	.	Parent=tx5
+chr1	demo	gene	24969	26095	.	+	.	ID=gene6;Name=ABC6
+chr1	demo	mRNA	24969	26095	.	+	.	ID=tx6;Parent=gene6
+chr1	demo	exon	24969	25269	.	+	.	Parent=tx6
+chr1	demo	gene	29554	32322	.	-	.	ID=gene7;Name=ABC7
+chr1	demo	mRNA	29554	32322	.	-	.	ID=tx7;Parent=gene7
+chr1	demo	exon	29554	29854	.	-	.	Parent=tx7
+chr1	demo	gene	35565	38981	.	+	.	ID=gene8;Name=ABC8
+chr1	demo	mRNA	35565	38981	.	+	.	ID=tx8;Parent=gene8
+chr1	demo	exon	35565	35865	.	+	.	Parent=tx8

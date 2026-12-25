@@ -1,0 +1,6 @@
+# An everyday script, with no speciality to hint at a skill.
+kind = "opening"
+prompt = """
+Write summarise.py. It should read data/readings.csv and write results/summary.csv with the \
+mean, standard deviation and number of readings for each treatment on each plate.
+"""

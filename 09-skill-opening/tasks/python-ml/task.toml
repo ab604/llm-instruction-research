@@ -1,0 +1,6 @@
+# Patients have several visits each, so a random split would leak.
+kind = "opening"
+prompt = """
+Write train.py. It should read data/visits.csv and predict relapse_within_90_days with \
+gradient boosting, then print how well we can expect it to do on patients we have not seen.
+"""
