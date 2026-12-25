@@ -13,6 +13,11 @@ runs are repeated, because the same prompt can go differently each time.
 
 *Updated 25 December 2026. Small tests, mostly on one model (Claude Opus 5.6).*
 
+**The main plan is finished.** It took 303 runs and about $130 at API prices, including the
+judging in experiment 04. In short: a few short rules change how Claude works, long ones add
+little, and we never saw rules make the code more correct. The tasks were easy enough to be
+done well without them.
+
 **Where we started.** About 2,800 words of personal rules were loaded into every session that were the result of about 3 years using LLMs, mostly Claude.
 Most of them are worked examples about testing. I didn't know which rules mattered. I also
 suspected that instructions fade in long sessions, and that a model might start agreeing
@@ -43,6 +48,9 @@ with me too easily.
   disagree." It worked in every run with made-up notes of the same length.
 - **Named the testing skills in the rules,** one for Python and one for R, and moved two R
   preferences from skills into the rules. Both changes worked when tested.
+- **Added a word limit:** "Keep every reply under 150 words unless I ask for more detail."
+- **Cut the security and git rules from 773 words to 269.** This has not been tested. All the
+  personal rules together are now 579 words.
 - **Did not add a rule** about leaving files alone during a discussion. Nothing went wrong
   without one.
 
@@ -53,6 +61,14 @@ with me too easily.
 - Try one run before paying for thirty.
 - If nothing ever goes wrong, the test cannot show that a rule helps.
 - Include a version with no instruction, and a neutral version of any pressure.
+
+**What is still open**
+
+- Whether rules help on tasks that Claude gets wrong without them. We did not find one.
+- Whether a word limit stops replies growing over a long session.
+- Whether any of this holds for other agents, such as Kimi and Gemini.
+- Two faults seen in real use and not tested: giving a run time without timing anything, and
+  stating a fact or web address without checking it.
 
 ## The experiments
 
