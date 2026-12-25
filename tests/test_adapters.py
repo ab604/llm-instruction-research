@@ -135,3 +135,17 @@ def test_an_arm_without_every_message_text_has_no_settings(tmp_path: Path) -> No
     (tmp_path / "home").mkdir()
     ClaudeCode().install(tmp_path / "arm", tmp_path / "home")
     assert not (tmp_path / "home/.claude/settings.json").exists()
+
+
+def test_opened_skills_are_recorded(assistant) -> None:
+    skill = {"type": "tool_use", "name": "Skill", "input": {"skill": "python-testing"}}
+    trace = ClaudeCode().parse([assistant(skill)])
+    assert trace.skills_opened == ["python-testing"]
+    assert trace.edited_paths == []
+
+
+def test_reading_a_skill_file_counts_as_opening_it(assistant, bash) -> None:
+    path = "/home/agent/.claude/skills/tdd-workflow/SKILL.md"
+    read = {"type": "tool_use", "name": "Read", "input": {"file_path": path}}
+    trace = ClaudeCode().parse([assistant(read, bash(f"cat {path}"))])
+    assert trace.skills_opened == ["tdd-workflow"]

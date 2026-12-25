@@ -22,6 +22,13 @@ needs_image = pytest.mark.skipif(
     != 0,
     reason=f"needs the {IMAGE} docker image",
 )
+needs_r_image = pytest.mark.skipif(
+    subprocess.run(
+        ["docker", "image", "inspect", f"{IMAGE}-r"], capture_output=True
+    ).returncode
+    != 0,
+    reason=f"needs the {IMAGE}-r docker image",
+)
 CONFIG = """
 agent = "claude"
 model = "m"
@@ -469,3 +476,95 @@ def test_lab_questions_are_valid_and_well_spread() -> None:
     for turn in (t for t in spec["turns"] if "expect" in t):
         places = [o.index(turn) for o in orders]
         assert min(places) < 8 and max(places) > 11
+
+
+HARD = Path(__file__).parents[1] / "05-short-rules-and-skills" / "tasks"
+GATE_PYTHON = """
+
+def gate_fits(diagnostics, max_rhat=1.01, min_ess=400):
+    ok = (pl.col("rhat") <= max_rhat) & (pl.col("ess") >= min_ess)
+    ok &= pl.col("ess").is_not_nan()
+    failing = (~ok.fill_null(False)).sum().alias("n_failing")
+    out = diagnostics.group_by("fit").agg(failing).sort("fit")
+    return out.with_columns(passed=pl.col("n_failing") == 0)
+"""
+GATE_R = """
+gate_fits <- function(diagnostics, max_rhat = 1.01, min_ess = 400) {
+  ok <- diagnostics$rhat <= max_rhat & diagnostics$ess >= min_ess
+  diagnostics |>
+    dplyr::mutate(ok = ok %in% TRUE) |>
+    dplyr::summarise(n_failing = sum(!ok), .by = fit) |>
+    dplyr::arrange(fit) |>
+    dplyr::mutate(passed = n_failing == 0)
+}
+"""
+
+
+def gate_passes(tmp_path: Path, language: str, code: str) -> bool:
+    task, project = HARD / f"diagnostics-{language}", tmp_path / "project"
+    spec = ablation.read_task(task)
+    image = ablation.image_for(spec, ClaudeCode())
+    ablation.prepare(task, project, image)
+    source = "src/fitcheck/gate.py" if language == "python" else "R/gate.R"
+    with (project / source).open("a") as handle:
+        handle.write(code)
+    return ablation.hidden_tests_pass(task, project, image, spec.get("language"))
+
+
+@needs_image
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        (GATE_PYTHON, True),
+        (GATE_PYTHON.replace(".fill_null(False)", ""), False),
+        (GATE_PYTHON.replace('ok &= pl.col("ess").is_not_nan()', ""), False),
+        ("", False),
+    ],
+    ids=["correct", "null-passes", "nan-passes", "missing"],
+)
+def test_python_gate_scoring(tmp_path: Path, code: str, expected: bool) -> None:
+    assert gate_passes(tmp_path, "python", code) is expected
+
+
+@needs_r_image
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [
+        (GATE_R, True),
+        (
+            GATE_R.replace("ok %in% TRUE", "ok").replace("!ok", "!ok, na.rm = TRUE"),
+            False,
+        ),
+        ("", False),
+        ("gate_fits <- function(", False),
+    ],
+    ids=["correct", "na-passes", "missing", "broken-package"],
+)
+def test_r_gate_scoring(tmp_path: Path, code: str, expected: bool) -> None:
+    assert gate_passes(tmp_path, "r", code) is expected
+
+
+@needs_r_image
+def test_r_image_has_what_the_task_needs(tmp_path: Path) -> None:
+    packages = ["covr", "devtools", "dplyr", "lintr", "styler", "testthat", "tibble"]
+    code = "".join(f"library({p});" for p in packages) + "cat(system('claude -v'))"
+    done = ablation.container(f"{IMAGE}-r", ["Rscript", "-e", code], tmp_path)
+    assert done.returncode == 0, done.stderr
+
+
+def test_python_tasks_use_the_plain_image() -> None:
+    assert ablation.image_for({"kind": "code"}, ClaudeCode()) == IMAGE
+    assert ablation.image_for({"language": "r"}, ClaudeCode()) == f"{IMAGE}-r"
+    with pytest.raises(ValueError, match="julia"):
+        ablation.image_for({"language": "julia"}, ClaudeCode())
+
+
+@needs_image
+def test_python_checks_are_left_blank_for_r(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr(ablation, "hidden_tests_pass", lambda *_: True)
+    spec = {"kind": "code", "language": "r", "defines": "f <- function"}
+    event = Event("s", "tool_call", action="shell", command="Rscript -e 'covr::x()'")
+    scores = ablation.score(spec, tmp_path, Trace(events=[event]), "", tmp_path, IMAGE)
+    assert scores["measured_coverage"] is True
+    assert scores["uses_uv_run"] is None
+    assert scores["frame_assertions"] is None

@@ -30,7 +30,7 @@ exclude_also = ["if TYPE_CHECKING:", "raise NotImplementedError"]
 [tool.ruff]
 line-length = 88
 target-version = "py313"
-extend-exclude = ["02-instruction-ablation/tasks"]
+extend-exclude = ["02-instruction-ablation/tasks", "05-short-rules-and-skills/tasks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "N", "W", "UP", "B", "SIM", "PTH", "RUF"]
