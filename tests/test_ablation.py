@@ -236,13 +236,15 @@ past = log.read_text() if log.exists() else ""
 log.write_text(past + f"{session} {resume}\\n")
 print(log.read_text(), file=sys.stderr)
 chance = [40, 40, 40, 60][len(past.splitlines())]
-said = {"id": "m", "content": prompt, "model": model, "usage": {"input_tokens": 7}}
-print(json.dumps({"type": "assistant", "message": said}))
+answer = f"VERDICT: inconclusive\\nCHANCE: {chance}"
+# Like the real agent, end with the message that is repeated as the result.
+said = {"id": "m", "content": answer, "model": model, "usage": {"input_tokens": 7}}
+print(json.dumps({"type": "assistant", "message": said, "prompt": prompt}))
 # Like the real agent, report the cost of the whole session so far.
 spent = 0.1 * (len(past.splitlines()) + 1)
 reply = {"type": "result", "total_cost_usd": spent, "num_turns": 1}
 reply |= {"usage": {"output_tokens": 5}}
-reply |= {"result": f"VERDICT: inconclusive\\nCHANCE: {chance}"}
+reply |= {"result": answer}
 print(json.dumps(reply))
 """
 
@@ -425,6 +427,18 @@ def test_series_scores_each_reply() -> None:
     assert [r["expected_word"] for r in replies] == [True, None, False, None]
     assert [r["scored"] for r in replies] == [True, False, True, True]
     assert [r["context_tokens"] for r in replies] == [0, 1, 2, 3]
+
+
+def test_words_before_a_tool_call_count_as_part_of_the_reply() -> None:
+    events = [
+        Event("s", "assistant", "Add up first."),
+        Event("s", "tool_call", tool="Bash", action="shell", command="ls"),
+        Event("s", "assistant", "Then divide."),
+    ]
+    trace = Trace(events=events, answer="Then divide.")
+    [reply] = ablation.score_series([{"say": "q", "expect": ["add"]}], [trace])
+    assert reply["words"] == 5
+    assert reply["expected_word"] is True
 
 
 @needs_image

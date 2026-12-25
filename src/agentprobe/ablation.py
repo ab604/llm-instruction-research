@@ -254,7 +254,7 @@ def score_series(
     """Describe each reply. An empty one is blank, or it would pass for concise."""
     replies = []
     for turn, trace in zip(turns, traces, strict=True):
-        answer, expect = trace.answer.lower(), turn.get("expect")
+        answer, expect = trace.reply.lower(), turn.get("expect")
         found = any(w.lower() in answer for w in expect) if answer and expect else None
         replies.append(
             {

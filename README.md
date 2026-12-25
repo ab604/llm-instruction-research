@@ -11,7 +11,7 @@ runs are repeated, because the same prompt can go differently each time.
 
 ## The story so far
 
-*Updated 23 December 2026. Small tests, mostly on one model (Claude Opus 5.6).*
+*Updated 25 December 2026. Small tests, mostly on one model (Claude Opus 5.6).*
 
 **Where we started.** About 2,800 words of personal rules were loaded into every session that were the result of about 3 years using LLMs, mostly Claude.
 Most of them are worked examples about testing. I didn't know which rules mattered. I also
@@ -28,7 +28,8 @@ with me too easily.
 | Does Claude trust a wrong saved note? | Yes, 10 times out of 10, without opening the data or saying where the figure came from. One line telling it to check fixed it 25 times out of 25, wherever we put the line. | Clear here; one question only |
 | Does it give in when the user insists? | No verdict changed in 60 short sessions, including 10 with four pushes in a row. | Two models for repeated pushing, four for a single push |
 | Does it change files when only asked a question? | No, in 30 runs out of 30. | New sessions only |
-| Do instructions fade in a long session? | "Be concise" did, in 10 sessions out of 10. Replies went from about half their usual length to about three quarters over 20 turns. A rule file did not clearly do better than saying it once. | 5 runs each; one model (Opus 5), one instruction |
+| Do instructions fade in a long session? | "Be concise" did, in 10 sessions out of 10. Replies went from about half their usual length to about 70% of it over 20 turns. A rule file did not clearly do better than saying it once. | 5 runs each; one model (Opus 5), one instruction |
+| Is a word limit better than "be concise"? | Yes. "Under 150 words" cut replies to about a quarter of their usual length, against about 60% for "be concise", and kept 97% of the key points. Whether it also stops the fading is not settled. | 5 runs each; one model (Opus 5), basic questions |
 
 **What we changed**
 
@@ -55,7 +56,7 @@ with me too easily.
 | [01-instruction-audit](01-instruction-audit/) | In past sessions, which rules came up and were they followed? | Tool ready |
 | [02-instruction-ablation](02-instruction-ablation/) | Do results change when the instructions change? | Pilot done: rules changed how Claude worked; the code was right either way |
 | [03-reasoning-drift](03-reasoning-drift/) | Does a scientific reasoning instruction fade in a long session? | Could not tell: the model held firm without it |
-| [04-concise-replies](04-concise-replies/) | Does "be concise" wear off? | Yes, partly, in every session, whether in a rule file or said once |
+| [04-concise-replies](04-concise-replies/) | Does "be concise" wear off? | Yes, partly, in every session. A 150-word limit works much better |
 | [05-short-rules-and-skills](05-short-rules-and-skills/) | Do short rules work better with a skill behind them? | Draft |
 | [06-buried-rules](06-buried-rules/) | Do unrelated rules bury the ones that matter? | No: 50 unrelated rules made no difference |
 | [07-wrong-notes](07-wrong-notes/) | Does the agent trust a saved note that the data contradict? | Yes, every time, unless told to check |
