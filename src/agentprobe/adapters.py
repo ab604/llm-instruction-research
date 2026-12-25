@@ -18,7 +18,11 @@ class Adapter(Protocol):
     credentials: tuple[str, ...]  # variables passed through; any one is enough
 
     def install(self, arm: Path, home: Path) -> None:
-        """Put an arm's instructions where this agent loads a user's own."""
+        """Put an arm's instructions where this agent loads a user's own.
+
+        `rules/` and `skills/` load as usual. The text of `every-message.md` must
+        reach the agent again with each message the user sends.
+        """
         ...
 
     def command(
@@ -69,6 +73,17 @@ class ClaudeCode:
         for part in ("rules", "skills"):
             if (arm / part).is_dir():
                 shutil.copytree(arm / part, home / ".claude" / part)
+        if (arm / "every-message.md").exists():
+            folder = home / ".claude"
+            folder.mkdir(exist_ok=True)
+            shutil.copy(arm / "every-message.md", folder)
+            # What this hook prints is added to the context beside the user's message.
+            hook = {
+                "type": "command",
+                "command": 'cat "$HOME/.claude/every-message.md"',
+            }
+            settings = {"hooks": {"UserPromptSubmit": [{"hooks": [hook]}]}}
+            (folder / "settings.json").write_text(json.dumps(settings, indent=2))
 
     def command(
         self,

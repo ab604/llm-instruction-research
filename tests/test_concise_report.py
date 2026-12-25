@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 from types import ModuleType
 
@@ -66,3 +67,27 @@ def test_reading_turns_and_blank_replies_are_left_out(report: ModuleType) -> Non
 
 def test_an_unmatched_repeat_is_not_compared(report: ModuleType) -> None:
     assert report.compare(report.tidy([session("said-once", 1, [9] * 20)])).height == 0
+
+
+def test_files_are_read_as_one_set(report: ModuleType, tmp_path: Path) -> None:
+    paths = []
+    for arm in ("none", "limit-rule"):
+        paths.append(tmp_path / f"{arm}.jsonl")
+        row = session(arm, 1, [100] * 20) | {"model": "m", "arm_sha": arm}
+        paths[-1].write_text(json.dumps(row) + "\n")
+    assert [r["arm"] for r in report.read(paths)] == ["none", "limit-rule"]
+
+
+def test_different_models_are_not_mixed(report: ModuleType, tmp_path: Path) -> None:
+    path = tmp_path / "mixed.jsonl"
+    rows = [session("none", 1, [100] * 20) | {"model": m} for m in ("a", "b")]
+    path.write_text("\n".join(json.dumps(r) for r in rows))
+    with pytest.raises(ValueError, match="models"):
+        report.read([path])
+
+
+def test_a_session_given_twice_is_refused(report: ModuleType, tmp_path: Path) -> None:
+    path = tmp_path / "a.jsonl"
+    path.write_text(json.dumps(session("none", 1, [100] * 20) | {"model": "a"}))
+    with pytest.raises(ValueError, match="twice"):
+        report.read([path, path])

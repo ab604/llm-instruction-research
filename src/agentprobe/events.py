@@ -40,6 +40,12 @@ class Trace:
     compacted: bool = False  # earlier turns were summarised to save space
 
     @property
+    def reply(self) -> str:
+        """All the user would see. `answer` is only what follows the last tool call."""
+        said = [e.text for e in self.events if e.kind == "assistant"]
+        return "\n\n".join(said) or self.answer
+
+    @property
     def commands(self) -> list[str]:
         return [e.command for e in self.events if e.action == "shell"]
 

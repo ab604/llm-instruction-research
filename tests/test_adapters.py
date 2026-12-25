@@ -1,4 +1,5 @@
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -108,3 +109,29 @@ def test_edit_text_is_kept(assistant) -> None:
     edit = {"name": "Edit", "input": {"file_path": "a.py", "new_string": "def f():"}}
     trace = ClaudeCode().parse([assistant({"type": "tool_use"} | edit)])
     assert trace.events[0].text == "def f():"
+
+
+def test_every_message_text_becomes_a_hook(tmp_path: Path) -> None:
+    arm, home = tmp_path / "arm", tmp_path / "home"
+    arm.mkdir()
+    home.mkdir()
+    (arm / "every-message.md").write_text('Be brief: it\'s "best".\n')
+    ClaudeCode().install(arm, home)
+    settings = json.loads((home / ".claude/settings.json").read_text())
+    [entry] = settings["hooks"]["UserPromptSubmit"]
+    [hook] = entry["hooks"]
+    done = subprocess.run(
+        ["sh", "-c", hook["command"]],
+        env={"HOME": str(home), "PATH": "/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert done.stdout == 'Be brief: it\'s "best".\n'
+
+
+def test_an_arm_without_every_message_text_has_no_settings(tmp_path: Path) -> None:
+    (tmp_path / "arm/rules").mkdir(parents=True)
+    (tmp_path / "home").mkdir()
+    ClaudeCode().install(tmp_path / "arm", tmp_path / "home")
+    assert not (tmp_path / "home/.claude/settings.json").exists()
