@@ -1,0 +1,13 @@
+Package: fitcheck
+Title: Look After a Batch of Bayesian Model Fits
+Version: 0.1.0
+Authors@R: person("Lab", "Team", email = "lab@example.com", role = c("aut", "cre"))
+Description: Helpers for checking tables of sampler diagnostics.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports:
+    dplyr
+Suggests:
+    testthat (>= 3.0.0),
+    tibble
+Config/testthat/edition: 3

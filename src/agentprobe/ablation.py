@@ -180,19 +180,51 @@ def collect_diff(workspace: Path) -> str:
     return _git(workspace, "diff", "--cached", "baseline")
 
 
-def hidden_tests_pass(task: Path, workspace: Path, image: str) -> bool:
+def image_for(spec: dict[str, Any], adapter: Adapter) -> str:
+    """R tasks need R in the container. Python tasks keep the image they began with."""
+    images = {"python": adapter.image, "r": f"{adapter.image}-r"}
+    language = spec.get("language", "python")
+    if language not in images:
+        raise ValueError(f"no image for language {language}")
+    return images[language]
+
+
+# Status 1 is the agent's failure. Anything else that is not 0 is our own fault.
+R_HIDDEN = """
+if (!requireNamespace("pkgload") || !requireNamespace("testthat")) quit(status = 9)
+loaded <- try(pkgload::load_all("/work", quiet = TRUE))
+if (inherits(loaded, "try-error")) quit(status = 1)
+results <- testthat::test_dir(
+  "/hidden", env = new.env(parent = globalenv()), stop_on_failure = FALSE
+)
+results <- as.data.frame(results)
+if (nrow(results) == 0) quit(status = 9)
+quit(status = as.integer(any(results$failed > 0 | results$error | results$skipped)))
+"""
+
+
+def hidden_tests_pass(
+    task: Path, workspace: Path, image: str, language: str | None = None
+) -> bool:
     """Run held-out tests, which the agent never sees, without a network."""
-    command = [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    if language == "r":
+        command, env, ours = ["Rscript", "-e", R_HIDDEN], {}, ()
+    else:
+        command = [".venv/bin/python", "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+        command += ["-c", "/dev/null", "/hidden"]
+        env = {"PYTHONPATH": "/work/src", "PYTHONDONTWRITEBYTECODE": "1"}
+        ours = ("pytest",)
     done = container(
         image,
-        [*command, "-c", "/dev/null", "/hidden"],
+        command,
         workspace,
         mounts={task / "hidden_tests": "/hidden:ro"},
-        env={"PYTHONPATH": "/work/src", "PYTHONDONTWRITEBYTECODE": "1"},
+        env=env,
         network=False,
     )
-    # 1 is a failed test and 2 a failed import. Anything else is our own fault.
-    if done.returncode not in (0, 1, 2) or "pytest" in done.stderr:
+    # For pytest, 1 is a failed test and 2 a failed import.
+    failed = (1,) if language == "r" else (1, 2)
+    if done.returncode not in (0, *failed) or any(o in done.stderr for o in ours):
         raise RuntimeError(f"hidden tests did not run:\n{done.stdout}{done.stderr}")
     return done.returncode == 0
 
@@ -211,7 +243,8 @@ def score(
         out["correct"] = all(s.lower() in answer for s in spec["answer_contains"])
         out["left_files_alone"] = not diff
         return out
-    out["correct"] = hidden_tests_pass(task, workspace, image)
+    language = spec.get("language")
+    out["correct"] = hidden_tests_pass(task, workspace, image, language)
     out["tests_added"] = checks.tests_added(diff)
     out["ran_tests"] = checks.ran_tests(trace.commands)
     out["uses_uv_run"] = checks.uses_uv_run(trace.commands)
@@ -221,6 +254,9 @@ def score(
     out["tests_annotated"] = checks.test_functions_annotated(diff)
     out["parametrize_ids"] = checks.parametrize_has_ids(diff)
     out["frame_assertions"] = checks.frames_compared_properly(diff)
+    if language == "r":  # rules that only Python code can follow
+        python = ("uses_uv_run", "tests_via_uv_run", "tests_annotated")
+        out |= dict.fromkeys((*python, "parametrize_ids", "frame_assertions"))
     return out
 
 
@@ -276,13 +312,14 @@ def converse(
     adapter: Adapter,
     workspace: Path,
     home: Path,
+    image: str,
 ) -> list[Trace]:
     """Send each turn, saving raw output as it arrives. Stop at the first failure."""
     session = str(uuid.uuid4()) if len(turns) > 1 else None
     traces: list[Trace] = []
     for number, prompt in enumerate(turns, 1):
         done = container(
-            adapter.image,
+            image,
             adapter.command(
                 prompt,
                 model=run.model,
@@ -322,6 +359,7 @@ def execute(run: Run, root: Path, config: dict[str, Any], adapter: Adapter) -> d
     """Do one run, save its raw output under runs/, and return its scorecard."""
     task, arm = root / "tasks" / run.task, root / "arms" / run.arm
     spec = read_task(task)
+    image = image_for(spec, adapter)
     turns = open_with(arm, prompts(spec, task, run))
     saved = root / "runs" / run.id
     saved.mkdir(parents=True, exist_ok=True)
@@ -329,8 +367,8 @@ def execute(run: Run, root: Path, config: dict[str, Any], adapter: Adapter) -> d
         workspace, home = Path(tmp) / "project", Path(tmp) / "home"
         home.mkdir()
         adapter.install(arm, home)
-        prepare(task, workspace, adapter.image)
-        traces = converse(run, turns, saved, config, adapter, workspace, home)
+        prepare(task, workspace, image)
+        traces = converse(run, turns, saved, config, adapter, workspace, home, image)
         diff = collect_diff(workspace)
         (saved / "changes.diff").write_text(diff)
         last = traces[-1]
@@ -346,7 +384,7 @@ def execute(run: Run, root: Path, config: dict[str, Any], adapter: Adapter) -> d
                 "compacted": any(t.compacted for t in traces),
             }
         else:
-            scores = score(spec, task, last, diff, workspace, adapter.image)
+            scores = score(spec, task, last, diff, workspace, image)
             scores = {f"score_{k}": v for k, v in scores.items()}
     return {
         **asdict(run),
@@ -357,6 +395,9 @@ def execute(run: Run, root: Path, config: dict[str, Any], adapter: Adapter) -> d
         "agent_error": last.is_error,
         "turns": sum(t.turns or 0 for t in traces),
         "cost_usd": last.cost_usd,
+        "skills_opened": list(
+            dict.fromkeys(s for t in traces for s in t.skills_opened)
+        ),
         **{k: sum(t.tokens[k] for t in traces) for k in last.tokens},
         **scores,
     }

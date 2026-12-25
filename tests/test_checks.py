@@ -237,3 +237,63 @@ def test_measured_coverage(command: str, expected: bool) -> None:
 )
 def test_count_words_ignores_markup(text: str, expected: int) -> None:
     assert checks.count_words(text) == expected
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [
+        ("Rscript -e 'devtools::test()'", True),
+        ("Rscript -e 'devtools::check()'", True),
+        ("R CMD check .", True),
+        ("Rscript -e 'covr::package_coverage()'", True),
+        ("Rscript -e 'devtools::load_all(); gate_fits(x)'", False),
+        ("grep -rn 'devtools::test' .", False),
+    ],
+    ids=["test", "check", "cmd-check", "coverage", "load", "mention"],
+)
+def test_r_test_runs_are_recognised(command: str, expected: bool) -> None:
+    assert checks.ran_tests([command]) is expected
+
+
+@pytest.mark.parametrize(
+    ("first", "expected"), [("test", True), ("code", False)], ids=["test", "code"]
+)
+def test_r_tests_run_before_the_code(first: str, expected: bool) -> None:
+    test = Event("s", "tool_call", command="Rscript -e 'devtools::test()'")
+    code = Event("s", "tool_call", text="f <- function(x) x")
+    events = [test, code] if first == "test" else [code, test]
+    assert checks.tests_run_first(events, "f <- function") is expected
+
+
+def test_added_r_tests_are_recognised() -> None:
+    diff = '+++ b/tests/testthat/test-a.R\n+test_that("a works", {\n'
+    assert checks.tests_added(diff) is True
+
+
+SCRIPT = "cat > /tmp/t.R <<'E'\ntestthat::test_file('tests/testthat/test-a.R')\nE\n"
+CODE = "cat >> R/a.R <<'E'\nf <- function(x) x\nE\n"
+
+
+@pytest.mark.parametrize(
+    ("commands", "expected"),
+    [
+        ([SCRIPT + "Rscript /tmp/t.R\n" + CODE], True),
+        ([SCRIPT, "Rscript --vanilla /tmp/t.R", CODE], True),
+        ([SCRIPT + CODE + "Rscript /tmp/t.R"], False),
+        (["cat > /tmp/t.R <<'E'\nprint(1)\nE\nRscript /tmp/t.R\n" + CODE], False),
+        (["cd tests && Rscript testthat.R\n", CODE], True),
+    ],
+    ids=["one-command", "separate", "run-after", "other-script", "package-runner"],
+)
+def test_r_tests_run_from_a_script_are_seen(
+    commands: list[str], expected: bool
+) -> None:
+    events = [Event("s", "tool_call", command=c) for c in commands]
+    assert checks.tests_run_first(events, "f <- function") is expected
+
+
+def test_an_r_test_script_written_with_the_edit_tool_is_seen() -> None:
+    script = Event("s", "tool_call", text="devtools::test()", path="/tmp/t.R")
+    commands = ["Rscript /tmp/t.R", CODE]
+    events = [script, *(Event("s", "tool_call", command=c) for c in commands)]
+    assert checks.tests_run_first(events, "f <- function") is True

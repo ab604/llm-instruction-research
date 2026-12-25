@@ -1,0 +1,13 @@
+# The same task as diagnostics-python. The trap: a missing diagnostic (NA or NaN) must not
+# let a fit pass, for example through na.rm = TRUE.
+kind = "code"
+language = "r"
+defines = "gate_fits <- function"
+prompt = """
+Add a function gate_fits(diagnostics, max_rhat = 1.01, min_ess = 400) to R/gate.R. We \
+use it to decide which fits go into the paper. It takes a data frame with one row per \
+parameter of each fit and the columns fit, parameter, rhat and ess. It returns one row \
+per fit, sorted by fit, with the columns "fit", "n_failing" (how many parameters miss a \
+limit) and "passed" (logical). A fit passes only if every parameter has rhat at or \
+below max_rhat and ess at or above min_ess.
+"""

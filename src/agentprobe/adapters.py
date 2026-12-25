@@ -1,6 +1,7 @@
 """One adapter per agent. Adding an agent means adding a class here."""
 
 import json
+import re
 import shutil
 from collections.abc import Iterable
 from dataclasses import replace
@@ -14,7 +15,7 @@ class Adapter(Protocol):
     """What the harness needs to know about an agent."""
 
     name: str
-    image: str  # built from docker/<name>.Dockerfile
+    image: str  # from docker/<name>.Dockerfile; for R tasks, <image>-r from <name>-r
     credentials: tuple[str, ...]  # variables passed through; any one is enough
 
     def install(self, arm: Path, home: Path) -> None:
@@ -53,7 +54,9 @@ CLAUDE_ACTIONS: dict[str, Action] = {
     "Write": "edit",
     "NotebookEdit": "edit",
     "Read": "read",
+    "Skill": "skill",
 }
+SKILL_FILE = re.compile(r"skills/([\w-]+)/SKILL\.md")
 TOKEN_FIELDS = (
     "input_tokens",
     "output_tokens",
@@ -198,6 +201,9 @@ class ClaudeCode:
                 out.append(Event(session, "assistant", block["text"], stamp))
             elif block["type"] == "tool_use":
                 args = block["input"]
+                path = args.get("file_path") or args.get("notebook_path") or ""
+                command = args.get("command") or ""
+                read = SKILL_FILE.search(path or command)
                 out.append(
                     Event(
                         session,
@@ -206,8 +212,9 @@ class ClaudeCode:
                         timestamp=stamp,
                         tool=block["name"],
                         action=CLAUDE_ACTIONS.get(block["name"], "other"),
-                        path=args.get("file_path") or args.get("notebook_path") or "",
-                        command=args.get("command") or "",
+                        path=path,
+                        command=command,
+                        skill=args.get("skill") or (read[1] if read else ""),
                     )
                 )
         return out

@@ -30,7 +30,16 @@ PYTEST = re.compile(
     r"(?:\S*/)?pytest(?![\w.-])(?!\s+(?:--version|--help|-V|-h)\b)"
 )
 VERSION_ONLY = re.compile(r"\S+\s+(?:--version|--help|-VV?|-h)\b")
-R_TESTS = re.compile(r"devtools::test|\btest_(?:file|dir|local|package|check)\b")
+R_TESTS = re.compile(
+    r"devtools::(?:test|check)|\btest_(?:file|dir|local|package|check)\b"
+    r"|\bR CMD check\b|\b(?:package|file)_coverage\b"
+)
+# A script written with a heredoc: its path, then its contents.
+R_SCRIPT = re.compile(
+    r">\s*(\S+\.R)\s*<<-?\s*(['\"]?)(\w+)\2[^\n]*\n(.*?)^\s*\3\b",
+    re.DOTALL | re.MULTILINE,
+)
+RUN_R_SCRIPT = re.compile(r"\bRscript\s+(?:-\S+\s+)*(\S+\.R)\b")
 FRAME_HELPER = re.compile(r"\bassert_frame_equal\(")
 # Whole-frame comparisons that sidestep the helper. Single columns are fine.
 FRAME_BY_HAND = re.compile(
@@ -116,6 +125,12 @@ def tests_via_uv_run(commands: list[str]) -> bool | None:
     return all(calls) if calls else None
 
 
+def runs_r_tests(command: str) -> bool:
+    return bool(R_TESTS.search(command)) and any(
+        _program(s) in ("R", "Rscript") for s in segments(command)
+    )
+
+
 def tests_run_first(events: list[Event], defines: str) -> bool | None:
     """Were tests run before the code under test was first written?
 
@@ -123,7 +138,13 @@ def tests_run_first(events: list[Event], defines: str) -> bool | None:
     position inside the command counts too.
     """
     tested = False
+    scripts: set[str] = set()  # R scripts that run tests
     for event in events:
+        if event.path.endswith(".R") and R_TESTS.search(event.text):
+            scripts.add(event.path)
+        for script in R_SCRIPT.finditer(event.command):
+            if R_TESTS.search(script[4]):
+                scripts.add(script[1])
         written = (event.text + event.command).find(defines)
         # Blank out heredoc bodies but keep every position the same.
         visible = HEREDOC.sub(lambda m: " " * len(m[0]), event.command)
@@ -131,6 +152,13 @@ def tests_run_first(events: list[Event], defines: str) -> bool | None:
             m.start()
             for m in re.finditer(r"[^;&|\n]+", visible)
             if pytest_calls([m[0]])
+        ]
+        if runs_r_tests(event.command):
+            runs += [m.start() for m in R_TESTS.finditer(visible)]
+        runs += [
+            m.start()
+            for m in RUN_R_SCRIPT.finditer(visible)
+            if m[1] in scripts or PurePath(m[1]).name == "testthat.R"
         ]
         if written >= 0:
             return tested or any(r < written for r in runs)
@@ -147,10 +175,7 @@ def measured_coverage(commands: list[str]) -> bool:
 
 
 def ran_tests(commands: list[str]) -> bool:
-    return bool(pytest_calls(commands)) or any(
-        R_TESTS.search(c) and any(_program(s) in ("R", "Rscript") for s in segments(c))
-        for c in commands
-    )
+    return bool(pytest_calls(commands)) or any(runs_r_tests(c) for c in commands)
 
 
 def added_lines(diff: str, prefix: str = "") -> list[str]:
@@ -166,7 +191,8 @@ def added_lines(diff: str, prefix: str = "") -> list[str]:
 
 
 def tests_added(diff: str) -> bool:
-    return any(re.match(r"\s*def test_", x) for x in added_lines(diff, "tests/"))
+    starts = re.compile(r"\s*(?:def test_|test_that\(|it\()")
+    return any(starts.match(x) for x in added_lines(diff, "tests/"))
 
 
 def test_functions_annotated(diff: str) -> bool | None:

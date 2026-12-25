@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 Kind = Literal["user", "assistant", "tool_call"]
-Action = Literal["shell", "edit", "read", "other"]
+Action = Literal["shell", "edit", "read", "skill", "other"]
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,7 @@ class Event:
     tool: str = ""
     action: Action = "other"
     path: str = ""  # file touched, for edit and read
+    skill: str = ""  # skill opened, however the agent opened it
     command: str = ""  # command line, for shell
 
 
@@ -52,3 +53,8 @@ class Trace:
     @property
     def edited_paths(self) -> list[str]:
         return [e.path for e in self.events if e.action == "edit"]
+
+    @property
+    def skills_opened(self) -> list[str]:
+        """Names in the order they were first opened."""
+        return list(dict.fromkeys(e.skill for e in self.events if e.skill))

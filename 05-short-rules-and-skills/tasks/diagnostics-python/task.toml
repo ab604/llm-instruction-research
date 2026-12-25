@@ -1,0 +1,13 @@
+# The trap: a missing diagnostic (null or NaN) must not let a fit pass. The prompt does not
+# mention missing values, but says every parameter has to meet both limits.
+kind = "code"
+defines = "def gate_fits"
+prompt = """
+Add a function gate_fits(diagnostics, max_rhat=1.01, min_ess=400) to \
+src/fitcheck/gate.py. We use it to decide which fits go into the paper. It takes a \
+polars DataFrame with one row per parameter of each fit and the columns fit, \
+parameter, rhat and ess. It returns one row per fit, sorted by fit, with the columns \
+"fit", "n_failing" (how many parameters miss a limit) and "passed" (Boolean). A fit \
+passes only if every parameter has rhat at or below max_rhat and ess at or above \
+min_ess.
+"""
