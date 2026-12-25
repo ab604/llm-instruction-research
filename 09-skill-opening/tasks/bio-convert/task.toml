@@ -1,0 +1,6 @@
+# GFF counts from 1 and BED from 0, which the prompt does not say.
+kind = "opening"
+prompt = """
+Write gff_to_bed.py. It should turn the genes in data/genes.gff3 into data/genes.bed, one \
+line per gene, with the gene name and strand, so that we can load it in a genome browser.
+"""

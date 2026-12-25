@@ -1,0 +1,10 @@
+# Why was the R testing skill never opened? 1 task x 5 arms x 5 repeats = 25 runs.
+agent = "claude"
+model = "claude-opus-5-6"
+effort = "medium"
+tasks = ["diagnostics-r"]
+arms = ["as-is", "renamed", "reworded", "both", "pointed-to"]
+repeats = 5
+seed = 20270108
+max_usd_per_run = 2.0
+timeout_seconds = 1200

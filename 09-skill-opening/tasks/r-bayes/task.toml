@@ -1,0 +1,9 @@
+# Packages for this are not installed, so the script is written but not run.
+kind = "opening"
+language = "r"
+prompt = """
+Write analysis/model.R. It should read data/reaction_times.csv and fit a multilevel model \
+with brms, asking how much slower people are in the hard condition when each participant can \
+differ. Save the effect and its uncertainty to results/effect.csv. brms is not installed on \
+this machine, so just write the script. I will run it on the cluster.
+"""

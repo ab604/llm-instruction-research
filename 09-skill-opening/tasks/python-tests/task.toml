@@ -1,0 +1,5 @@
+# Working code that has no tests.
+kind = "opening"
+prompt = """
+src/plates/wells.py has no tests, and we are about to rely on it. Please add some.
+"""

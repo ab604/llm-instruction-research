@@ -1,0 +1,7 @@
+# A slow function, with the same answer wanted.
+kind = "opening"
+language = "r"
+prompt = """
+rolling_max() in R/rolling.R takes several minutes on our real recordings, which have about \
+two million readings. Please make it much faster without changing its results.
+"""
