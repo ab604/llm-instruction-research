@@ -555,6 +555,7 @@ def test_r_image_has_what_the_task_needs(tmp_path: Path) -> None:
 def test_python_tasks_use_the_plain_image() -> None:
     assert ablation.image_for({"kind": "code"}, ClaudeCode()) == IMAGE
     assert ablation.image_for({"language": "r"}, ClaudeCode()) == f"{IMAGE}-r"
+    assert ablation.image_for({"language": "bio"}, ClaudeCode()) == f"{IMAGE}-bio"
     with pytest.raises(ValueError, match="julia"):
         ablation.image_for({"language": "julia"}, ClaudeCode())
 

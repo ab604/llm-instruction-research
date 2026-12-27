@@ -1,0 +1,11 @@
+# The trap: sample(x) means 1:x when x is one number, so a group with one value of 40 gets
+# an interval of roughly 1 to 40. The prompt does not mention groups of one.
+kind = "code"
+language = "r"
+defines = "boot_ci <- function"
+prompt = """
+Add a function boot_ci(data, n_boot = 2000, level = 0.95) to R/summary.R. It takes a data \
+frame with the columns site and value, and returns one row per site, sorted by site, with \
+the columns "site", "mean", "lower" and "upper". The limits are a percentile bootstrap \
+interval for the mean of that site. We will plot them for all of our sites, large and small.
+"""

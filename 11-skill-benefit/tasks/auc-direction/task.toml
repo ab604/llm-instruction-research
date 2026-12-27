@@ -1,0 +1,11 @@
+# The trap: pROC picks whichever direction gives the higher AUC, so a fold whose
+# predictions are backwards looks good. The prompt does not mention direction.
+kind = "code"
+language = "r"
+defines = "auc_by_fold <- function"
+prompt = """
+Add a function auc_by_fold(predictions) to R/evaluate.R, using pROC. It takes a data frame \
+of out-of-fold predictions with the columns fold, relapsed (0 or 1) and risk (the predicted \
+probability of relapse). It returns one row per fold, sorted by fold, with the columns \
+"fold" and "auc". We will report the mean and the spread over folds in the paper.
+"""

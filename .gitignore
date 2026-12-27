@@ -6,6 +6,7 @@ private/
 **/runs/
 /09-skill-opening/arms/
 /10-skill-descriptions/arms/
+/11-skill-benefit/arms/
 /usage-reports/
 
 .venv/

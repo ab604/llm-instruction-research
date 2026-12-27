@@ -13,6 +13,8 @@ RUN install2.r --error --skipinstalled --ncpus 4 \
 RUN apt-get update && apt-get install -y --no-install-recommends \
       libgit2-1.9 libuv1 libwebpmux3 \
  && rm -rf /var/lib/apt/lists/*
+# In its own step, so that adding it left the packages above as they were.
+RUN install2.r --error --skipinstalled pROC && rm -rf /tmp/downloaded_packages
 COPY --from=agent /usr/local/bin/claude /usr/local/bin/claude
 ENV DISABLE_AUTOUPDATER=1
 WORKDIR /work

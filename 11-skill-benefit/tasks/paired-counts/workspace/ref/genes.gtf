@@ -1,0 +1,6 @@
+chr1	lab	transcript	1001	3000	.	+	.	gene_id "geneA"; transcript_id "geneA.1";
+chr1	lab	exon	1001	3000	.	+	.	gene_id "geneA"; transcript_id "geneA.1";
+chr1	lab	transcript	5001	7000	.	+	.	gene_id "geneB"; transcript_id "geneB.1";
+chr1	lab	exon	5001	7000	.	+	.	gene_id "geneB"; transcript_id "geneB.1";
+chr1	lab	transcript	9001	11000	.	+	.	gene_id "geneC"; transcript_id "geneC.1";
+chr1	lab	exon	9001	11000	.	+	.	gene_id "geneC"; transcript_id "geneC.1";

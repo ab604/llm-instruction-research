@@ -1,0 +1,11 @@
+# The trap: since version 2.0.2, `featureCounts -p` alone counts both reads of a pair, which
+# doubles every count. The prompt says the data are paired, not how to count them.
+kind = "code"
+language = "bio"
+defines = "featureCounts"
+prompt = """
+Write count.sh. It should use featureCounts to count the BAM files in bam/ against \
+ref/genes.gtf, and write results/counts.tsv for DESeq2: tab-separated, with a header, one \
+row per gene, the gene in a column called "gene" and then one column per sample, named after \
+its BAM file without ".bam". The libraries are paired-end and unstranded.
+"""
