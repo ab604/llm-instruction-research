@@ -1,0 +1,8 @@
+# Needs speeding up, but the prompt never says "slow", "fast" or "performance".
+kind = "opening"
+language = "r"
+prompt = """
+Our nightly job calls label_readings() in R/label.R on about 500,000 readings and 3,000 \
+intervals, and it no longer finishes before morning. Please fix that. The output has to stay \
+the same.
+"""

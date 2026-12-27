@@ -5,6 +5,7 @@ private/
 **/arms/trimmed-skill/
 **/runs/
 /09-skill-opening/arms/
+/10-skill-descriptions/arms/
 /usage-reports/
 
 .venv/

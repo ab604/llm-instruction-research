@@ -1,0 +1,12 @@
+Package: dosecheck
+Title: Look After Dosing Records
+Version: 0.1.0
+Authors@R: person("Lab", "Team", email = "lab@example.com", role = c("aut", "cre"))
+Description: Helpers for tables of doses given to patients.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports:
+    dplyr
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3

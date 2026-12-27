@@ -1,0 +1,38 @@
+LOCUS       TESTPLASMID              670 bp    DNA     circular SYN 01-JAN-2026
+DEFINITION  Test plasmid.
+ACCESSION   TESTPLASMID
+VERSION     TESTPLASMID.1
+KEYWORDS    .
+SOURCE      synthetic construct
+  ORGANISM  synthetic construct
+FEATURES             Location/Qualifiers
+     source          1..670
+     gene            51..170
+                     /gene="bla"
+     CDS             51..170
+                     /gene="bla"
+                     /codon_start=1
+     gene            complement(211..360)
+                     /gene="tetR"
+     CDS             complement(211..360)
+                     /gene="tetR"
+                     /codon_start=1
+     gene            join(401..490,521..610)
+                     /gene="repA"
+     CDS             join(401..490,521..610)
+                     /gene="repA"
+                     /codon_start=1
+ORIGIN
+        1 aggcagttct tcgttacttt ctgttctata ataagacatt ctttggttgc atggcaaagc
+       61 gtctggcaaa aatcctctcg ctttcgcacg gctccaggaa ggaccttcca acaatttttt
+      121 ttgttcctaa gcggtggaga gcgccgcgac ggcagtcggg tcaactctaa cgactaagtc
+      181 gaaagctcgt cgcactcagt ttcggaactt ttaatgaagc ttcttaatcc gcatagacct
+      241 ttcgcatggg gcgcctgtca gacgtagatc ccctggaatt aaataaggct catggaaaaa
+      301 tattctaatt ttggcctttc gagctagaat ccaatagagt ctaggcccat gaccactcat
+      361 tcataagggt tcgtgtgttg ggttttagtc tagaggatgg atgtcggcgg ggacagagtt
+      421 gtgcaccagc cgagcatttc ctttcgcgag cacttattat acgctaaggt ccatatttcc
+      481 gcgtcggcta cccgaacatc tatcgcgaaa gtgccagcag attggtcaca gcgctgacag
+      541 ttggactcac ctccataggg ggggcttttc gagttatagt ctgtatccgc cacgtatgaa
+      601 agaggtctaa attgactttt cgtgttcatc acctgtaacg cacagcgatt agctccttga
+      661 cctctataca
+//
