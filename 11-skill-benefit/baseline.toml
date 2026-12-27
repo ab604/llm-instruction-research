@@ -1,0 +1,12 @@
+# Which tasks does Claude get wrong without the skills? 3 tasks x 1 arm x 5 repeats = 15 runs.
+# Fixed before any run: a task goes on to the comparison if 4 or fewer of its 5 runs are
+# right. These runs are not part of that comparison.
+agent = "claude"
+model = "claude-opus-5-6"
+effort = "medium"
+tasks = ["auc-direction", "bootstrap-groups", "paired-counts"]
+arms = ["rules"]
+repeats = 5
+seed = 20270111
+max_usd_per_run = 1.0
+timeout_seconds = 1200

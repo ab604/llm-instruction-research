@@ -181,8 +181,9 @@ def collect_diff(workspace: Path) -> str:
 
 
 def image_for(spec: dict[str, Any], adapter: Adapter) -> str:
-    """R tasks need R in the container. Python tasks keep the image they began with."""
-    images = {"python": adapter.image, "r": f"{adapter.image}-r"}
+    """R and sequencing tasks need more tools. Python tasks keep the first image."""
+    extra = {name: f"{adapter.image}-{name}" for name in ("r", "bio")}
+    images = {"python": adapter.image} | extra
     language = spec.get("language", "python")
     if language not in images:
         raise ValueError(f"no image for language {language}")
