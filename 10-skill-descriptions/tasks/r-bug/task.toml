@@ -1,0 +1,6 @@
+# A plain bug report. The prompt does not mention tests.
+kind = "opening"
+language = "r"
+prompt = """
+mean_dose() in R/dose.R gives too high a figure for patients who missed a visit. Please fix it.
+"""

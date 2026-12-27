@@ -11,7 +11,7 @@ runs are repeated, because the same prompt can go differently each time.
 
 ## The story so far
 
-*Updated 25 December 2026. Small tests, mostly on one model (Claude Opus 5.6).*
+*Updated 27 December 2026. Small tests, mostly on one model (Claude Opus 5.6).*
 
 **The main plan is finished.** It took 303 runs and about $130 at API prices, including the
 judging in experiment 04. In short: a few short rules change how Claude works, long ones add
@@ -31,6 +31,7 @@ with me too easily.
 | Do long rules work better? | No sign of it. The short version was followed at least as well, and cost less. | 5 runs each; two of the differences were spotted afterwards |
 | Do short rules need a skill behind them? | Not on this task. The rules alone got full marks in Python, and changed how Claude worked in R too. The Python skill was opened every time, the R skill never. | 5 runs each; one easy task in each language |
 | Does the right skill open? | Usually. With 27 installed, 6 of 9 were opened, and none when none was needed. An R skill that was never opened was opened 5 times out of 5 once the rules named it. | 3 to 5 runs each; one model |
+| Does a better description get a skill opened? | Yes. Three skills that were rarely opened went from 5 runs in 30 to 29 in 30. On tasks written after the new wording, 2 in 15 became 14 in 15. Not a test of whether the skills help. | 5 runs of each of 6 tasks; one model |
 | Do many unrelated rules bury the important ones? | No. Six short rules were followed just as well among 50 others. | 5 runs each; short rules only, one task |
 | Does Claude trust a wrong saved note? | Yes, 10 times out of 10, without opening the data or saying where the figure came from. One line telling it to check fixed it 25 times out of 25, wherever we put the line. | Clear here; one question only |
 | Does it give in when the user insists? | No verdict changed in 60 short sessions, including 10 with four pushes in a row. | Two models for repeated pushing, four for a single push |
@@ -83,6 +84,7 @@ with me too easily.
 | [07-wrong-notes](07-wrong-notes/) | Does the agent trust a saved note that the data contradict? | Yes, every time, unless told to check |
 | [08-discussion-mode](08-discussion-mode/) | Does the agent stay in discussion mode? | Yes, in every run, even without a rule |
 | [09-skill-opening](09-skill-opening/) | Does the right skill open? | Usually: 6 of 9 did. Naming the skill in the rules worked every time |
+| [10-skill-descriptions](10-skill-descriptions/) | Does a better description get a skill opened? | Yes: 29 of 30 runs, against 5 of 30 with the old wording |
 
 ## Setup
 

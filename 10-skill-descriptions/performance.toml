@@ -1,0 +1,10 @@
+# Old description against new: 2 tasks x 2 arms x 5 repeats = 20 runs.
+agent = "claude"
+model = "claude-opus-5-6"
+effort = "medium"
+tasks = ["r-slow", "r-overnight"]
+arms = ["old", "new"]
+repeats = 5
+seed = 20270110
+max_usd_per_run = 1.0
+timeout_seconds = 1200

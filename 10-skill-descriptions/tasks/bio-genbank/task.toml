@@ -1,0 +1,6 @@
+# One gene is on the reverse strand and one is joined from two parts. The prompt says neither.
+kind = "opening"
+prompt = """
+Write extract_cds.py. It should read data/plasmid.gb and write every coding sequence to \
+data/cds.fa, named by gene, ready for us to order primers.
+"""
